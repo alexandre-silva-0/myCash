@@ -1,36 +1,38 @@
 import {
   EventBus,
   checkDb,
+  createAccessTokenVerifier,
   createLogger,
-  createSequelize,
   createServiceApp,
   finalizeApp,
   handleShutdown,
+  loadPem,
+  startDatabase,
+  startOutboxRelay,
 } from '@mycash/shared';
 
+import { sequelize } from './db.js';
 import { env } from './env.js';
+import { migrations } from './migrations.js';
+import './models.js';
+import { authRouter } from './routes.js';
 
 const log = createLogger('auth');
-
-const sequelize = createSequelize({
-  host: env.DB_HOST,
-  port: env.DB_PORT,
-  database: env.DB_NAME,
-  user: env.DB_USER,
-  password: env.DB_PASSWORD,
-});
-
 const bus = new EventBus(env.RABBITMQ_URL, log);
+const verifyAccessToken = await createAccessTokenVerifier(loadPem(env.JWT_PUBLIC_KEY));
 
 const app = createServiceApp('auth', async () => ({
   mysql: await checkDb(sequelize),
   rabbitmq: bus.connected ? 'ok' : 'down',
 }));
 
-// Etapa 2: rotas /register, /login, /google, /refresh, /logout, /me.
+app.use(authRouter(verifyAccessToken));
 
 finalizeApp(app, log);
 
 const server = app.listen(env.PORT, () => log.info(`ouvindo na porta ${env.PORT}`));
 bus.start();
-handleShutdown(server, log, [() => bus.stop(), () => sequelize.close()]);
+await startDatabase(sequelize, migrations, log);
+const stopRelay = startOutboxRelay(bus, log);
+
+handleShutdown(server, log, [async () => stopRelay(), () => bus.stop(), () => sequelize.close()]);

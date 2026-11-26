@@ -15,7 +15,7 @@ Idioma: português (pt-BR). Moeda: somente Real (R$). Fuso: America/Sao_Paulo.
 | Banco | **MySQL 8**, um schema por serviço (`mycash_auth`, `mycash_finance`) |
 | Mensageria | **RabbitMQ** (eventos entre serviços) |
 | Validação | Zod (backend e app) |
-| Auth | JWT **RS256** (access token 15 min + refresh token 30 dias, rotativo), bcrypt, Google Sign-In |
+| Auth | JWT **RS256** (access token 15 min + refresh token 30 dias, rotativo), senhas com scrypt (nativo do Node), Google Sign-In |
 | Dev | MySQL e RabbitMQ em Docker; serviços locais com `tsx watch` (npm workspaces) |
 | Produção | Todos os serviços em Docker no home server, atrás de HTTPS |
 
@@ -51,6 +51,7 @@ Sem testes automatizados por enquanto.
 - **auth** — cadastro, login (e-mail/senha e Google), refresh, logout, exclusão de conta. Único serviço com a **chave privada** que assina os JWT. Publica `user.registered` e `user.deleted`.
 - **finance** — todos os dados financeiros e a sincronização. Valida o JWT com a **chave pública** (não depende do auth para cada requisição). Consome `user.registered` (cria categorias padrão) e `user.deleted` (apaga os dados do usuário).
 - **Comunicação:** app → gateway → serviço por HTTP; serviço ↔ serviço só por eventos no RabbitMQ (exchange `mycash.events`, tipo topic, filas duráveis). Se o finance estiver fora do ar, os eventos esperam na fila.
+- **Outbox:** o serviço que publica grava o evento na tabela `outbox_events` na mesma transação da mudança (ex.: criar o usuário). Um relay publica os pendentes a cada 2 s, com confirmação do RabbitMQ. Se o RabbitMQ estiver fora do ar, nada se perde: o evento sai quando ele voltar. Os consumidores são idempotentes (a mesma mensagem pode chegar duas vezes) e mensagens que falham vão para `<fila>.dlq`.
 - **Banco por serviço:** um único servidor MySQL com schemas e usuários separados; nenhum serviço lê tabela de outro. O `user_id` no finance é só uma referência (sem foreign key entre schemas).
 
 ## Estrutura do repositório
@@ -82,6 +83,12 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 - Refresh token por dispositivo; logout revoga o token daquele dispositivo.
 - Os dados ficam no servidor: o usuário instala em outro aparelho, faz login e tudo aparece.
 - **Excluir conta** dentro do app (exigência da Google Play), apagando todos os dados.
+
+**Detalhes da sessão**
+- Access token JWT RS256 de 15 min; refresh token opaco (`<id>.<segredo>`, só o hash SHA-256 fica no banco) de 30 dias, **rotativo**: cada uso gera um novo. Reapresentar um refresh token já usado revoga todas as sessões do usuário (indício de roubo).
+- O app guarda o refresh token e os dados do usuário no armazenamento criptografado do Android (expo-secure-store). Ao abrir, entra direto com a sessão salva (funciona offline) e renova o token em segundo plano; só desloga se o servidor recusar a sessão.
+- O gateway limita login/cadastro/refresh a 20 requisições por minuto por IP.
+- Login com Google: o endpoint `/auth/google` já existe; falta criar as credenciais OAuth no Google Cloud e a *development build* do app (ver Observações sobre Android).
 
 ### 2. Categorias
 - Categorias padrão criadas no cadastro (Moradia, Alimentação, Transporte, Saúde, Lazer, Educação, Assinaturas, Outros; Salário, Freelance, Outros para receitas).

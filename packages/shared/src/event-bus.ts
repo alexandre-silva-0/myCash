@@ -1,5 +1,5 @@
 import amqp from 'amqplib';
-import type { Channel, ConsumeMessage } from 'amqplib';
+import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 
 import type { EventName, EventPayloads } from './events.js';
 import type { Logger } from './logger.js';
@@ -23,7 +23,7 @@ interface Subscription {
  */
 export class EventBus {
   private connection?: Connection;
-  private channel?: Channel;
+  private channel?: ConfirmChannel;
   private subscriptions: Subscription[] = [];
   private stopped = false;
 
@@ -46,11 +46,18 @@ export class EventBus {
     await this.connection?.close().catch(() => undefined);
   }
 
+  /** Resolve só depois que o RabbitMQ confirma o recebimento (publisher confirms). */
   async publish<E extends EventName>(event: E, payload: EventPayloads[E]): Promise<void> {
-    if (!this.channel) throw new Error('RabbitMQ indisponível');
-    this.channel.publish(EVENTS_EXCHANGE, event, Buffer.from(JSON.stringify(payload)), {
-      persistent: true,
-      contentType: 'application/json',
+    const channel = this.channel;
+    if (!channel) throw new Error('RabbitMQ indisponível');
+    await new Promise<void>((resolve, reject) => {
+      channel.publish(
+        EVENTS_EXCHANGE,
+        event,
+        Buffer.from(JSON.stringify(payload)),
+        { persistent: true, contentType: 'application/json' },
+        (err) => (err ? reject(err) : resolve()),
+      );
     });
   }
 
@@ -68,7 +75,7 @@ export class EventBus {
     while (!this.stopped && !this.channel) {
       try {
         const connection = await amqp.connect(this.url);
-        const channel = await connection.createChannel();
+        const channel = await connection.createConfirmChannel();
         await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true });
         await channel.assertExchange(DEAD_LETTER_EXCHANGE, 'topic', { durable: true });
         await channel.prefetch(10);
@@ -95,7 +102,7 @@ export class EventBus {
     }
   }
 
-  private async setupConsumer(channel: Channel, sub: Subscription): Promise<void> {
+  private async setupConsumer(channel: ConfirmChannel, sub: Subscription): Promise<void> {
     const dlq = `${sub.queue}.dlq`;
     await channel.assertQueue(dlq, { durable: true });
     await channel.bindQueue(dlq, DEAD_LETTER_EXCHANGE, sub.event);

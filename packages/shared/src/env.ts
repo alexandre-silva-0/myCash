@@ -15,6 +15,11 @@ export const rabbitEnv = {
   RABBITMQ_URL: z.string().default('amqp://mycash:mycash@localhost:5672'),
 };
 
+/** Chave pública para validar access tokens (PEM ou caminho do arquivo). */
+export const jwtPublicEnv = {
+  JWT_PUBLIC_KEY: z.string().default('../../keys/jwt-public.pem'),
+};
+
 export function parseEnv<S extends z.ZodType>(schema: S): z.infer<S> {
   const parsed = schema.safeParse(process.env);
   if (!parsed.success) {

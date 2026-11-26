@@ -1,11 +1,13 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Card, Text } from 'react-native-paper';
 
+import { useAuth } from '@/auth/auth-context';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { formatMoney, formatMonth } from '@/utils/format';
 
 export default function HomeScreen() {
   const theme = useAppTheme();
+  const { user } = useAuth();
   const now = new Date();
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -15,6 +17,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <Text variant="headlineSmall">Olá, {user?.name.split(' ')[0]}</Text>
       <Text variant="titleMedium">{formatMonth(month)}</Text>
 
       <Card mode="contained">

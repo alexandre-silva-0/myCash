@@ -1,6 +1,13 @@
 import type { ServerResponse } from 'node:http';
 
-import { createLogger, finalizeApp, handleShutdown } from '@mycash/shared';
+import {
+  createAccessTokenVerifier,
+  createLogger,
+  finalizeApp,
+  handleShutdown,
+  loadPem,
+  requireAuth,
+} from '@mycash/shared';
 import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -10,6 +17,8 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { env } from './env.js';
 
 const log = createLogger('gateway');
+const verifyAccessToken = await createAccessTokenVerifier(loadPem(env.JWT_PUBLIC_KEY));
+const authenticated = requireAuth(verifyAccessToken);
 
 const services = {
   auth: env.AUTH_URL,
@@ -47,8 +56,24 @@ app.get('/health', async (_req, res) => {
   res.status(ok ? 200 : 503).json({ gateway: 'ok', services: result });
 });
 
+// Rotas públicas sensíveis: limite menor por IP contra força bruta.
+const authLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: env.AUTH_RATE_LIMIT_PER_MINUTE,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Muitas tentativas; aguarde um minuto', code: 'RATE_LIMITED' },
+});
+for (const path of ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh']) {
+  app.post(path, authLimiter);
+}
+
+// Rotas protegidas: o token é validado aqui, antes de chegar ao serviço
+// (os serviços validam de novo — defesa em profundidade).
+app.use('/auth/me', authenticated);
+app.use('/finance', authenticated);
+
 // Proxy: /auth/* -> auth, /finance/* -> finance (o prefixo é removido).
-// Etapa 2: validar o JWT aqui antes de encaminhar para /finance e /auth/me.
 for (const [name, target] of Object.entries(services)) {
   app.use(
     `/${name}`,

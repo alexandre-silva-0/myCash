@@ -1,4 +1,4 @@
-import { baseEnv, dbEnv, parseEnv, rabbitEnv } from '@mycash/shared';
+import { baseEnv, dbEnv, jwtPublicEnv, parseEnv, rabbitEnv } from '@mycash/shared';
 import { z } from 'zod';
 
 export const env = parseEnv(
@@ -6,6 +6,7 @@ export const env = parseEnv(
     ...baseEnv,
     ...dbEnv,
     ...rabbitEnv,
+    ...jwtPublicEnv,
     PORT: z.coerce.number().int().positive().default(3002),
     DB_NAME: z.string().default('mycash_finance'),
     DB_USER: z.string().default('finance_svc'),

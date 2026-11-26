@@ -8,6 +8,8 @@ export class HttpError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Código estável para o app tratar o erro (ex.: REFRESH_INVALID). */
+    public readonly code?: string,
     public readonly details?: unknown,
   ) {
     super(message);
@@ -40,11 +42,15 @@ export function finalizeApp(app: Express, log: Logger): void {
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.message, details: err.details });
+      res.status(err.status).json({ error: err.message, code: err.code, details: err.details });
       return;
     }
     if (err instanceof ZodError) {
-      res.status(400).json({ error: 'Dados inválidos', details: err.issues });
+      res.status(400).json({
+        error: err.issues[0]?.message ?? 'Dados inválidos',
+        code: 'VALIDATION',
+        details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      });
       return;
     }
     log.error(err);

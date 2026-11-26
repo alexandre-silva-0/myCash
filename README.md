@@ -23,6 +23,7 @@ docker compose up -d
 
 # 2. Serviços (na raiz do repositório)
 npm install
+npm run keys   # só na primeira vez: gera o par de chaves JWT em keys/
 npm run dev
 # http://localhost:3333/health mostra o estado de todos os serviços
 # Painel do RabbitMQ: http://localhost:15672 (mycash / mycash)
@@ -35,4 +36,4 @@ npx expo start
 
 Cada serviço lê o próprio `services/<nome>/.env` (modelo em `.env.example`); sem ele, usa os valores padrão de desenvolvimento.
 
-No celular, o app acessa o gateway pelo IP do computador na rede local (ex.: `http://192.168.0.10:3333`).
+No celular, o app acessa o gateway pelo IP do computador na rede local: copie `mobile/.env.example` para `mobile/.env` e ajuste `EXPO_PUBLIC_API_URL` (ex.: `http://192.168.1.4:3333`). O Firewall do Windows precisa permitir conexões do Node.js na rede privada.
