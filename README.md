@@ -2,27 +2,30 @@
 
 App Android de finanças pessoais: receitas, gastos fixos recorrentes, gastos variáveis (com parcelamento), orçamentos, metas e relatórios. Funciona offline e sincroniza com o servidor.
 
-Especificação completa: [docs/SPEC.md](docs/SPEC.md).
+Especificação completa e arquitetura: [docs/SPEC.md](docs/SPEC.md).
 
 ## Estrutura
 
-- `backend/` — API Node.js + TypeScript + Express + Sequelize (MySQL)
+- `services/gateway` — ponto de entrada da API (porta 3333): roteamento, CORS, rate limit
+- `services/auth` — usuários e autenticação (porta 3001, schema `mycash_auth`)
+- `services/finance` — dados financeiros e sincronização (porta 3002, schema `mycash_finance`)
+- `packages/shared` — código comum aos serviços (env, logger, HTTP, MySQL, RabbitMQ)
 - `mobile/` — App Expo (React Native + TypeScript)
-- `docker-compose.yml` — MySQL para desenvolvimento
+- `docker-compose.yml` — MySQL e RabbitMQ para desenvolvimento
 
 ## Rodando em desenvolvimento
 
 Pré-requisitos: Node.js 22+, Docker Desktop.
 
 ```powershell
-# 1. Banco
+# 1. Infra (MySQL + RabbitMQ)
 docker compose up -d
 
-# 2. API (http://localhost:3333/health)
-cd backend
-copy .env.example .env   # ajuste os segredos JWT
+# 2. Serviços (na raiz do repositório)
 npm install
 npm run dev
+# http://localhost:3333/health mostra o estado de todos os serviços
+# Painel do RabbitMQ: http://localhost:15672 (mycash / mycash)
 
 # 3. App
 cd mobile
@@ -30,4 +33,6 @@ npm install
 npx expo start
 ```
 
-No celular, a API é acessada pelo IP do computador na rede local (ex.: `http://192.168.0.10:3333`).
+Cada serviço lê o próprio `services/<nome>/.env` (modelo em `.env.example`); sem ele, usa os valores padrão de desenvolvimento.
+
+No celular, o app acessa o gateway pelo IP do computador na rede local (ex.: `http://192.168.0.10:3333`).

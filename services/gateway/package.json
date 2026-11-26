@@ -1,0 +1,19 @@
+{
+  "name": "@mycash/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mycash/shared": "^0.1.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "http-proxy-middleware": "^4.2.2",
+    "zod": "^4.6.7"
+  }
+}

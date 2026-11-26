@@ -10,26 +10,67 @@ Idioma: português (pt-BR). Moeda: somente Real (R$). Fuso: America/Sao_Paulo.
 |---|---|
 | App | React Native com **Expo** (TypeScript), Expo Router, React Native Paper (Material 3) |
 | Banco local (offline) | expo-sqlite |
-| Backend | Node.js + **TypeScript** + **Express** |
-| ORM | **Sequelize** (migrations em TS via Umzug) |
-| Banco | **MySQL 8** |
+| Backend | **Microserviços** em Node.js + **TypeScript** + **Express** |
+| ORM | **Sequelize** (migrations em TS via Umzug), um conjunto de models por serviço |
+| Banco | **MySQL 8**, um schema por serviço (`mycash_auth`, `mycash_finance`) |
+| Mensageria | **RabbitMQ** (eventos entre serviços) |
 | Validação | Zod (backend e app) |
-| Auth | JWT (access token 15 min + refresh token 30 dias, rotativo), bcrypt, Google Sign-In |
-| Dev | MySQL em Docker (docker compose), API local com `tsx watch` |
-| Produção | API + MySQL em Docker no home server, atrás de HTTPS |
+| Auth | JWT **RS256** (access token 15 min + refresh token 30 dias, rotativo), bcrypt, Google Sign-In |
+| Dev | MySQL e RabbitMQ em Docker; serviços locais com `tsx watch` (npm workspaces) |
+| Produção | Todos os serviços em Docker no home server, atrás de HTTPS |
 
 Sem testes automatizados por enquanto.
+
+## Arquitetura de microserviços
+
+```
+            App (Android)
+                 │ HTTPS
+                 ▼
+        ┌─────────────────┐
+        │  gateway :3333  │  roteamento, CORS, rate limit, valida JWT
+        └───────┬─────────┘
+       /auth/*  │  /finance/*
+        ┌───────┴────────┐
+        ▼                ▼
+┌──────────────┐  ┌────────────────┐
+│ auth  :3001  │  │ finance :3002  │
+│ usuários,    │  │ categorias,    │
+│ tokens,      │  │ lançamentos,   │
+│ Google       │  │ recorrências,  │
+└──────┬───────┘  │ orçamentos,    │
+       │          │ metas, sync    │
+       │          └───────┬────────┘
+       ▼                  ▼
+  mycash_auth      mycash_finance      (MySQL — cada serviço só acessa o próprio schema)
+       │                  ▲
+       └── RabbitMQ ──────┘   eventos: user.registered, user.deleted
+```
+
+- **gateway** — único ponto de entrada público. Encaminha `/auth/*` para o auth e `/finance/*` para o finance. Rejeita cedo requisições sem token válido nas rotas protegidas e aplica rate limit.
+- **auth** — cadastro, login (e-mail/senha e Google), refresh, logout, exclusão de conta. Único serviço com a **chave privada** que assina os JWT. Publica `user.registered` e `user.deleted`.
+- **finance** — todos os dados financeiros e a sincronização. Valida o JWT com a **chave pública** (não depende do auth para cada requisição). Consome `user.registered` (cria categorias padrão) e `user.deleted` (apaga os dados do usuário).
+- **Comunicação:** app → gateway → serviço por HTTP; serviço ↔ serviço só por eventos no RabbitMQ (exchange `mycash.events`, tipo topic, filas duráveis). Se o finance estiver fora do ar, os eventos esperam na fila.
+- **Banco por serviço:** um único servidor MySQL com schemas e usuários separados; nenhum serviço lê tabela de outro. O `user_id` no finance é só uma referência (sem foreign key entre schemas).
 
 ## Estrutura do repositório
 
 ```
 myCash/
-├── backend/            API Express + Sequelize
+├── packages/
+│   └── shared/         código comum: env, logger, erros, JWT, cliente RabbitMQ, tipos de eventos
+├── services/
+│   ├── gateway/
+│   ├── auth/
+│   └── finance/
 ├── mobile/             App Expo
+├── infra/mysql/init/   script que cria os schemas e usuários de cada serviço
 ├── docs/SPEC.md
-├── docker-compose.yml          MySQL para desenvolvimento
-└── docker-compose.prod.yml     API + MySQL para o home server (fase final)
+├── docker-compose.yml          MySQL + RabbitMQ para desenvolvimento
+└── docker-compose.prod.yml     todos os serviços para o home server (fase final)
 ```
+
+O backend é um monorepo com **npm workspaces**: `npm run dev` na raiz sobe os três serviços juntos.
 
 Repositório: https://github.com/alexandre-silva-0/myCash.git
 
@@ -83,10 +124,15 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 
 Valores monetários sempre em **centavos (INT)**. IDs das entidades sincronizáveis são **UUID gerados no app**, para que registros criados offline já tenham ID definitivo.
 
-Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated_at` (data da alteração no aparelho, usada no conflito), `server_updated_at DATETIME(3)` (data em que o servidor gravou, usada no pull), `deleted_at` (exclusão lógica).
+### Schema `mycash_auth` (serviço auth)
 
 - **users**: id, name, email (único), password_hash (nulo se só Google), google_id (nulo), created_at, updated_at
 - **refresh_tokens**: id, user_id, token_hash, device_name, expires_at, revoked_at
+
+### Schema `mycash_finance` (serviço finance)
+
+Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated_at` (data da alteração no aparelho, usada no conflito), `server_updated_at DATETIME(3)` (data em que o servidor gravou, usada no pull), `deleted_at` (exclusão lógica).
+
 - **categories**: name, type (`income`/`expense`), color, icon, archived
 - **recurring_rules**: type (`income`/`expense`), description, amount_cents, category_id, day_of_month, start_month (`YYYY-MM`), end_month (nulo), active
 - **transactions**: type (`income`/`expense`), kind (`fixed`/`variable`/`income`), description, amount_cents, category_id, date, competence_month (`YYYY-MM`), paid, notes, recurring_id (nulo), installment_group_id (nulo), installment_number, installment_total. Índice único `(user_id, recurring_id, competence_month)`.
@@ -104,21 +150,26 @@ Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated
 - Ordem: push e depois pull. O cursor fica salvo no aparelho; no primeiro login em um aparelho novo, `since=0` baixa tudo.
 - Lançamentos de gastos fixos gerados em dois aparelhos ao mesmo tempo: o servidor detecta a chave `(recurring_id, competence_month)` repetida e mantém um só; o outro aparelho recebe o registro certo no pull.
 
-## API (resumo)
+## API (resumo, como o app enxerga pelo gateway)
 
 ```
+GET    /health                              estado do gateway e dos serviços
+
+auth (públicas, exceto /auth/me):
 POST   /auth/register        POST /auth/login        POST /auth/google
-POST   /auth/refresh         POST /auth/logout       GET  /me     DELETE /me
-POST   /sync/push            GET  /sync/pull?since=
-GET    /health
+POST   /auth/refresh         POST /auth/logout
+GET    /auth/me              DELETE /auth/me
+
+finance (exigem token):
+POST   /finance/sync/push    GET  /finance/sync/pull?since=
 ```
 
-Todas as rotas, exceto `/auth/*` e `/health`, exigem `Authorization: Bearer <access token>`. CRUD é feito no app e chega ao servidor pela sincronização; relatórios são calculados no app a partir do banco local.
+Rotas protegidas exigem `Authorization: Bearer <access token>`. CRUD é feito no app e chega ao servidor pela sincronização; relatórios são calculados no app a partir do banco local.
 
 ## Ambientes
 
-- **Desenvolvimento (Ghost):** `docker compose up -d` sobe o MySQL; `npm run dev` no `backend`; `npx expo start` no `mobile`. O celular acessa a API pelo IP da rede local.
-- **Produção (home server):** `docker-compose.prod.yml` com API + MySQL, volume persistente, backup diário do banco. Para o app funcionar fora de casa a API precisa de um endereço público com HTTPS (ex.: domínio próprio + proxy reverso, ou Cloudflare Tunnel).
+- **Desenvolvimento (Ghost):** `docker compose up -d` sobe MySQL e RabbitMQ; `npm run dev` na raiz sobe gateway, auth e finance; `npx expo start` no `mobile`. O celular acessa o gateway pelo IP da rede local (porta 3333).
+- **Produção (home server):** `docker-compose.prod.yml` com gateway, auth, finance, MySQL e RabbitMQ; só o gateway exposto. Volumes persistentes e backup diário do banco. Para o app funcionar fora de casa o gateway precisa de um endereço público com HTTPS (ex.: domínio próprio + proxy reverso, ou Cloudflare Tunnel).
 
 ### Observações sobre Android
 - Login com Google usa `@react-native-google-signin/google-signin`, que **não roda no Expo Go**: o app passa a usar *development build* (EAS Build na nuvem, ou Android Studio instalado no Ghost para build local).
@@ -126,11 +177,11 @@ Todas as rotas, exceto `/auth/*` e `/health`, exigem `Authorization: Bearer <acc
 
 ## Etapas
 
-1. **Base** — repositório, docker compose do MySQL, API com `/health`, app Expo com tema claro/escuro e navegação.
-2. **Autenticação** — cadastro, login, refresh, logout, excluir conta; telas de login/cadastro; Google Sign-In.
+1. **Base** — monorepo com gateway, auth e finance respondendo `/health`, MySQL e RabbitMQ no docker compose, app Expo com tema claro/escuro e navegação.
+2. **Autenticação** — serviço auth (cadastro, login, refresh, logout, excluir conta, eventos), validação de JWT no gateway e no finance; telas de login/cadastro; Google Sign-In.
 3. **Banco local e sincronização** — SQLite, migrations locais, push/pull, indicador de sincronização.
 4. **Categorias, receitas e gastos** — CRUD, recorrência mensal, parcelamento.
 5. **Painel do mês e relatórios** — resumo, gráficos, saldo previsto.
 6. **Orçamentos e metas** — limites, alertas, metas e aportes.
 7. **Exportar/importar** — CSV e PDF.
-8. **Produção** — Dockerfile da API, compose de produção, HTTPS, build para a Play Store.
+8. **Produção** — Dockerfile por serviço, compose de produção, HTTPS, build para a Play Store.
