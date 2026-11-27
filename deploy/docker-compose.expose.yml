@@ -1,0 +1,18 @@
+# Opcional: publica MySQL e RabbitMQ em portas do servidor.
+# Use só quando precisar acessá-los de fora dos containers (ex.: desenvolver no Ghost
+# usando o banco do servidor, ou abrir o painel do RabbitMQ).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
+#
+# Se alguma porta já estiver em uso no servidor, troque-a no .env (MYSQL_PORT, RABBITMQ_PORT...).
+
+services:
+  mysql:
+    ports:
+      # 127.0.0.1 = só o próprio servidor; 0.0.0.0 = toda a rede local
+      - "${MYSQL_BIND:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+
+  rabbitmq:
+    ports:
+      - "${RABBITMQ_BIND:-127.0.0.1}:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_ADMIN_PORT:-15672}:15672"

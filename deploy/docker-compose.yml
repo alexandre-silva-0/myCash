@@ -5,8 +5,9 @@
 #   (gere as chaves JWT em deploy/keys — ver deploy/README.md)
 #   docker compose up -d --build
 #
-# Só o banco (desenvolvimento no Ghost usando o MySQL/RabbitMQ do servidor):
-#   docker compose up -d mysql rabbitmq     (com MYSQL_BIND/RABBITMQ_BIND=0.0.0.0 no .env)
+# MySQL e RabbitMQ não publicam portas no servidor (evita conflito com outros
+# containers). Para acessá-los de fora dos containers:
+#   docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
 
 name: mycash
 
@@ -28,9 +29,8 @@ services:
       FINANCE_DB_PASSWORD: ${FINANCE_DB_PASSWORD:?defina FINANCE_DB_PASSWORD no .env}
       TZ: America/Sao_Paulo
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
-    ports:
-      # Padrão: só acessível no próprio servidor. Use MYSQL_BIND=0.0.0.0 para liberar na rede local.
-      - "${MYSQL_BIND:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+    # Sem portas publicadas: os serviços acessam pela rede interna do Docker.
+    # Para expor na máquina/rede, use docker-compose.expose.yml (ver README).
     volumes:
       - mysql-data:/var/lib/mysql
       - ../infra/mysql/init:/docker-entrypoint-initdb.d:ro
@@ -46,9 +46,6 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-mycash}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}
-    ports:
-      - "${RABBITMQ_BIND:-127.0.0.1}:${RABBITMQ_PORT:-5672}:5672"
-      - "127.0.0.1:${RABBITMQ_ADMIN_PORT:-15672}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:

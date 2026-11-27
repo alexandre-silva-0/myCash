@@ -39,15 +39,30 @@ cd deploy
 docker compose up -d --build
 ```
 
-## Só o banco (desenvolvimento)
+## Portas usadas no servidor
 
-Para desenvolver no Ghost usando o MySQL e o RabbitMQ do servidor:
+Por padrão, só o gateway publica porta no servidor (`GATEWAY_PORT`, 3333). MySQL e RabbitMQ ficam apenas na rede interna do Docker, então não conflitam com outros bancos ou RabbitMQs que já rodem na máquina.
 
-1. No `.env` do servidor: `MYSQL_BIND=0.0.0.0` e `RABBITMQ_BIND=0.0.0.0`.
-2. `docker compose up -d mysql rabbitmq`
-3. No Ghost, em `services/auth/.env` e `services/finance/.env`, aponte `DB_HOST` e o host do `RABBITMQ_URL` para o IP do servidor e use as senhas do `.env` do servidor.
+Se a 3333 já estiver em uso, troque `GATEWAY_PORT` no `.env`. Para ver quem ocupa uma porta:
 
-Não deixe essas portas abertas para a internet: só na rede local.
+```sh
+sudo ss -ltnp | grep 3333
+docker ps --format '{{.Names}}\t{{.Ports}}' | grep 3333
+```
+
+## Acessar o MySQL/RabbitMQ de fora dos containers
+
+Para abrir o painel do RabbitMQ ou desenvolver no Ghost usando o banco do servidor, suba com o arquivo extra `docker-compose.expose.yml`:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
+```
+
+- Portas e endereços vêm do `.env` (`MYSQL_PORT`, `RABBITMQ_PORT`, `RABBITMQ_ADMIN_PORT`, `MYSQL_BIND`, `RABBITMQ_BIND`). Troque as portas se já estiverem em uso.
+- Para acessar do Ghost: `MYSQL_BIND=0.0.0.0` e `RABBITMQ_BIND=0.0.0.0`. No Ghost, em `services/auth/.env` e `services/finance/.env`, aponte `DB_HOST` e o host do `RABBITMQ_URL` para o IP do servidor e use as senhas do `.env` do servidor.
+- Não deixe essas portas abertas para a internet: só na rede local.
+
+Para voltar ao normal, rode `docker compose up -d` sem o arquivo extra.
 
 ## Acesso de fora de casa
 
@@ -76,4 +91,4 @@ docker compose restart finance                # reiniciar um serviço
 docker compose down                           # parar (os dados ficam nos volumes)
 ```
 
-Painel do RabbitMQ (só no servidor): http://localhost:15672
+Painel do RabbitMQ: http://localhost:15672 no servidor, só com `docker-compose.expose.yml` (ver acima).
