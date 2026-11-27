@@ -26,7 +26,17 @@ docker compose ps                     # todos devem ficar "healthy"
 curl http://localhost:3333/health     # estado de cada serviço
 ```
 
-As tabelas são criadas automaticamente (migrations) quando auth e finance iniciam.
+A cada `up`, o serviço `db-init` cria os schemas e os usuários `auth_svc`/`finance_svc` e sincroniza as senhas deles com o `.env` (ele roda e termina: aparece como "exited (0)" no `docker compose ps`). As tabelas são criadas automaticamente (migrations) quando auth e finance iniciam.
+
+### Senhas no `.env`
+
+- `AUTH_DB_PASSWORD` e `FINANCE_DB_PASSWORD` podem ser trocadas quando quiser: rode `docker compose up -d` e o `db-init` atualiza o banco.
+- `MYSQL_ROOT_PASSWORD` só vale na criação do volume do banco. Trocar depois faz o `db-init` falhar com "Access denied for user 'root'". Nesse caso, volte a senha antiga no `.env`. Se o banco ainda não tem dados (instalação nova), outra saída é apagar os volumes e subir de novo:
+
+  ```sh
+  docker compose down -v   # APAGA o banco e a fila
+  docker compose up -d --build
+  ```
 
 > Guarde uma cópia de `deploy/.env` e `deploy/keys/` fora do servidor. Sem as chaves, todos os usuários precisam fazer login de novo; sem as senhas, não dá para acessar o banco.
 
