@@ -127,7 +127,9 @@ services:
     volumes:
       - ./keys/jwt-public.pem:/app/keys/jwt-public.pem:ro
     ports:
-      # Único ponto de entrada da API. Coloque um proxy HTTPS (ou Cloudflare Tunnel) na frente.
+      # Único ponto de entrada da API na rede local. De fora de casa, o acesso é pelo
+      # Cloudflare Tunnel (serviço cloudflared), que fala com o gateway pela rede interna.
+      # GATEWAY_BIND=127.0.0.1 deixa a porta só no próprio servidor (acesso só pelo túnel).
       - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-3333}:3333"
     depends_on:
       auth: { condition: service_healthy }
@@ -138,6 +140,19 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # Cloudflare Tunnel: publica o gateway em https://mycash.<seu-domínio> sem abrir porta no roteador.
+  # Ativado com COMPOSE_PROFILES=tunnel e CLOUDFLARE_TUNNEL_TOKEN no .env (ver README).
+  # O hostname público e o destino (http://gateway:3333) são configurados no painel da Cloudflare.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      gateway: { condition: service_healthy }
 
   backup:
     image: mysql:8.4

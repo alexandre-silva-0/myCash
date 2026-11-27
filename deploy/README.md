@@ -74,14 +74,55 @@ docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
 
 Para voltar ao normal, rode `docker compose up -d` sem o arquivo extra.
 
-## Acesso de fora de casa
+## Acesso de fora de casa (Cloudflare Tunnel)
 
-O app precisa alcançar o gateway (porta 3333) por HTTPS. Opções:
+O app acessa a API por `https://mycash.<seu-domínio>`. O container `cloudflared` cria um túnel de saída até a Cloudflare, então não é preciso abrir porta no roteador nem ter IP fixo, e o HTTPS fica por conta da Cloudflare.
 
-- **Cloudflare Tunnel** (não abre porta no roteador): `cloudflared` apontando para `http://localhost:3333`.
-- **Proxy reverso** (Caddy/Nginx) com domínio próprio e certificado Let's Encrypt, encaminhando para `localhost:3333`.
+Requisito: o domínio precisa estar na sua conta Cloudflare (DNS gerenciado por ela).
 
-Com qualquer um dos dois, defina `TRUST_PROXY=1` no `.env`.
+### 1. Criar o túnel no painel
+
+1. Em [one.dash.cloudflare.com](https://one.dash.cloudflare.com), abra **Networks → Tunnels** (em algumas contas: **Networks → Connectors → Cloudflare Tunnels**) e clique em **Create a tunnel**.
+2. Tipo **Cloudflared**, nome `mycash`.
+3. Na tela de instalação, escolha **Docker** e copie só o token: o texto longo depois de `--token` no comando mostrado. Não precisa rodar o comando.
+4. Em **Public hostname** (ou **Published application routes**), adicione:
+   - Subdomain: `mycash`
+   - Domain: o seu domínio
+   - Service: tipo `HTTP`, URL `gateway:3333`
+
+   Use `gateway:3333`, e não `localhost:3333`: o `cloudflared` roda num container e chega no gateway pela rede interna do Docker.
+5. Salve. A Cloudflare cria sozinha o registro DNS `mycash.<seu-domínio>`.
+
+### 2. Ativar no servidor
+
+No `deploy/.env`:
+
+```sh
+COMPOSE_PROFILES=tunnel
+CLOUDFLARE_TUNNEL_TOKEN=<token copiado>
+TRUST_PROXY=1
+```
+
+Depois:
+
+```sh
+docker compose up -d
+docker compose logs cloudflared              # deve mostrar "Registered tunnel connection"
+curl https://mycash.<seu-domínio>/health     # de qualquer lugar
+```
+
+No painel, o túnel deve aparecer como **Healthy**.
+
+### 3. App
+
+Na build do app, use `EXPO_PUBLIC_API_URL=https://mycash.<seu-domínio>` (em `mobile/.env`).
+
+### Cuidados
+
+- **Não proteja esse hostname com Cloudflare Access** e não ative **Bot Fight Mode** ou **Under Attack Mode** nele. O app chama a API direto, sem navegador, e não consegue passar por login nem por desafio. A proteção fica no próprio gateway (login com token e limite de requisições por IP).
+- `TRUST_PROXY=1` faz o gateway usar o IP real do cliente que a Cloudflare repassa. Sem isso, o limite de tentativas de login trataria todos os usuários como um só IP.
+- Para aceitar a API **só** pelo túnel, use `GATEWAY_BIND=127.0.0.1` no `.env`. A porta 3333 deixa de responder na rede local.
+- Para desligar o túnel: `COMPOSE_PROFILES=` no `.env`, depois `docker compose up -d --remove-orphans`.
 
 ## Backups
 
