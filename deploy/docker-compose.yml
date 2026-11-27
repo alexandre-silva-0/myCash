@@ -1,0 +1,146 @@
+# MyCash no home server.
+#
+#   cd deploy
+#   cp .env.example .env        # e preencha as senhas
+#   (gere as chaves JWT em deploy/keys — ver deploy/README.md)
+#   docker compose up -d --build
+#
+# Só o banco (desenvolvimento no Ghost usando o MySQL/RabbitMQ do servidor):
+#   docker compose up -d mysql rabbitmq     (com MYSQL_BIND/RABBITMQ_BIND=0.0.0.0 no .env)
+
+name: mycash
+
+x-service-env: &service-env
+  NODE_ENV: production
+  TZ: America/Sao_Paulo
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-mycash}:${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}@rabbitmq:5672
+  JWT_PUBLIC_KEY: /app/keys/jwt-public.pem
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD no .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?defina AUTH_DB_PASSWORD no .env}
+      FINANCE_DB_PASSWORD: ${FINANCE_DB_PASSWORD:?defina FINANCE_DB_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      # Padrão: só acessível no próprio servidor. Use MYSQL_BIND=0.0.0.0 para liberar na rede local.
+      - "${MYSQL_BIND:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../infra/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-mycash}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}
+    ports:
+      - "${RABBITMQ_BIND:-127.0.0.1}:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_ADMIN_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  auth:
+    build: { context: .., dockerfile: Dockerfile, args: { SERVICE: auth } }
+    image: mycash-auth
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      PORT: "3001"
+      DB_NAME: mycash_auth
+      DB_USER: auth_svc
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      JWT_PRIVATE_KEY: /app/keys/jwt-private.pem
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+    volumes:
+      - ./keys:/app/keys:ro
+    depends_on:
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck: &node-health
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$$PORT/health > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  finance:
+    build: { context: .., dockerfile: Dockerfile, args: { SERVICE: finance } }
+    image: mycash-finance
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      PORT: "3002"
+      DB_NAME: mycash_finance
+      DB_USER: finance_svc
+      DB_PASSWORD: ${FINANCE_DB_PASSWORD}
+    volumes:
+      - ./keys/jwt-public.pem:/app/keys/jwt-public.pem:ro
+    depends_on:
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck: *node-health
+
+  gateway:
+    build: { context: .., dockerfile: Dockerfile, args: { SERVICE: gateway } }
+    image: mycash-gateway
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      TZ: America/Sao_Paulo
+      PORT: "3333"
+      AUTH_URL: http://auth:3001
+      FINANCE_URL: http://finance:3002
+      JWT_PUBLIC_KEY: /app/keys/jwt-public.pem
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    volumes:
+      - ./keys/jwt-public.pem:/app/keys/jwt-public.pem:ro
+    ports:
+      # Único ponto de entrada da API. Coloque um proxy HTTPS (ou Cloudflare Tunnel) na frente.
+      - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-3333}:3333"
+    depends_on:
+      auth: { condition: service_healthy }
+      finance: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3333/health > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./backups:/backups
+      - ../infra/mysql/backup.sh:/backup.sh:ro
+    depends_on:
+      mysql: { condition: service_healthy }
+
+volumes:
+  mysql-data:
+  rabbitmq-data:

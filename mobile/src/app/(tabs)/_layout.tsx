@@ -4,6 +4,8 @@ import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
+import { SyncIndicator } from '@/components/sync-indicator';
+
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 function icon(name: IconName) {
@@ -24,6 +26,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant },
         headerStyle: { backgroundColor: theme.colors.surface },
         headerTintColor: theme.colors.onSurface,
+        headerRight: () => <SyncIndicator />,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: icon('home-outline') }} />
       <Tabs.Screen name="transactions" options={{ title: 'Lançamentos', tabBarIcon: icon('swap-vertical') }} />

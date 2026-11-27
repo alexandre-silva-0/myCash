@@ -89,10 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (err instanceof ApiError && err.status === 401 && err.code === 'TOKEN_INVALID') {
           return apiRequest<T>(path, { ...opts, token: await refreshAccess() });
         }
+        // Conta excluída em outro aparelho: encerra a sessão aqui também.
+        if (err instanceof ApiError && err.code === 'ACCOUNT_DELETED') await signOutLocal();
         throw err;
       }
     },
-    [refreshAccess],
+    [refreshAccess, signOutLocal],
   );
 
   // Ao abrir: entra direto com a sessão salva (funciona offline) e renova em segundo plano.

@@ -12,6 +12,7 @@ Especificação completa e arquitetura: [docs/SPEC.md](docs/SPEC.md).
 - `packages/shared` — código comum aos serviços (env, logger, HTTP, MySQL, RabbitMQ)
 - `mobile/` — App Expo (React Native + TypeScript)
 - `docker-compose.yml` — MySQL e RabbitMQ para desenvolvimento
+- `deploy/` — docker-compose do home server (backend completo + backup). Instruções em [deploy/README.md](deploy/README.md)
 
 ## Rodando em desenvolvimento
 

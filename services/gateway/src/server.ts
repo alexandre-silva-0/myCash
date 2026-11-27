@@ -27,6 +27,7 @@ const services = {
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', env.TRUST_PROXY);
 app.use(helmet());
 app.use(cors());
 app.use(
@@ -98,5 +99,6 @@ for (const [name, target] of Object.entries(services)) {
 
 finalizeApp(app, log);
 
-const server = app.listen(env.PORT, '0.0.0.0', () => log.info(`ouvindo em http://localhost:${env.PORT}`));
+// Sem host: escuta em IPv4 e IPv6 (no Alpine, "localhost" resolve para ::1).
+const server = app.listen(env.PORT, () => log.info(`ouvindo em http://localhost:${env.PORT}`));
 handleShutdown(server, log, []);

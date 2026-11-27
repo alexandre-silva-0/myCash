@@ -67,8 +67,9 @@ myCash/
 ├── mobile/             App Expo
 ├── infra/mysql/init/   script que cria os schemas e usuários de cada serviço
 ├── docs/SPEC.md
-├── docker-compose.yml          MySQL + RabbitMQ para desenvolvimento
-└── docker-compose.prod.yml     todos os serviços para o home server (fase final)
+├── Dockerfile                  imagem de um serviço (--build-arg SERVICE=auth|finance|gateway)
+├── deploy/                     docker-compose do home server + README de instalação
+└── docker-compose.yml          MySQL + RabbitMQ para desenvolvimento
 ```
 
 O backend é um monorepo com **npm workspaces**: `npm run dev` na raiz sobe os três serviços juntos.
@@ -138,7 +139,10 @@ Valores monetários sempre em **centavos (INT)**. IDs das entidades sincronizáv
 
 ### Schema `mycash_finance` (serviço finance)
 
-Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated_at` (data da alteração no aparelho, usada no conflito), `server_updated_at DATETIME(3)` (data em que o servidor gravou, usada no pull), `deleted_at` (exclusão lógica).
+Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated_at` (data da alteração no aparelho, usada no conflito), `deleted_at` (exclusão lógica), `server_version BIGINT` (versão atribuída pelo servidor, usada no pull) e `server_updated_at` (informativo).
+
+- **user_sync_state**: user_id, version (contador de versões do usuário)
+- **deleted_users**: user_id, deleted_at (contas excluídas; o finance recusa requisições delas)
 
 - **categories**: name, type (`income`/`expense`), color, icon, archived
 - **recurring_rules**: type (`income`/`expense`), description, amount_cents, category_id, day_of_month, start_month (`YYYY-MM`), end_month (nulo), active
@@ -149,13 +153,16 @@ Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated
 
 ## Offline e sincronização
 
-- O app sempre lê e grava no SQLite local; a interface nunca espera a rede.
+- O app sempre lê e grava no SQLite local (um arquivo por usuário, apagado ao sair da conta); a interface nunca espera a rede.
 - Cada alteração local marca o registro como pendente (`dirty = 1`).
-- Sincroniza ao abrir o app, ao voltar a conexão (NetInfo), após alterações (com debounce) e no "puxar para atualizar".
-- **Push** `POST /sync/push`: envia os registros pendentes. O servidor aplica *last-write-wins* comparando `updated_at`; grava `server_updated_at = NOW(3)`.
-- **Pull** `GET /sync/pull?since=<cursor>`: retorna tudo do usuário com `server_updated_at > cursor`, incluindo excluídos, e o novo cursor.
-- Ordem: push e depois pull. O cursor fica salvo no aparelho; no primeiro login em um aparelho novo, `since=0` baixa tudo.
-- Lançamentos de gastos fixos gerados em dois aparelhos ao mesmo tempo: o servidor detecta a chave `(recurring_id, competence_month)` repetida e mantém um só; o outro aparelho recebe o registro certo no pull.
+- Sincroniza ao abrir o app, ao voltar para o app, ao voltar a conexão (NetInfo), 1,5 s após alterações, a cada 5 min e no botão "Sincronizar agora". O ícone de nuvem no cabeçalho mostra o estado (sincronizado, pendente, sem conexão, erro).
+- **Versões:** cada gravação no servidor recebe a próxima versão do contador do usuário (`user_sync_state`, com `SELECT ... FOR UPDATE`). Como as escritas do mesmo usuário são serializadas, uma versão nunca é confirmada depois de uma maior — garantia que um timestamp do servidor não dá.
+- **Push** `POST /finance/sync/push`: envia até 1000 registros pendentes. *Last-write-wins* por `updated_at`. Respostas por registro: aceito (com a versão), `stale` (o servidor tem algo mais novo; devolve a versão do servidor), `duplicate` (lançamento recorrente já existe com outro id; devolve o existente), `invalid` ou `forbidden` (o app marca `dirty = 2` e não reenvia).
+- **Pull** `GET /finance/sync/pull?since=<versão>&limit=500`: tudo com versão maior que `since`, incluindo excluídos, paginado (`hasMore`). Um registro local pendente e mais recente não é sobrescrito.
+- Ordem: push e depois pull. No primeiro login em um aparelho novo, `since=0` baixa tudo.
+- As categorias padrão são criadas pelo evento `user.registered` ou na primeira sincronização, o que vier antes (sem duplicar).
+- Lançamentos de gastos fixos usam id determinístico (derivado da regra e do mês), então dois aparelhos geram o mesmo id. Como proteção extra, o servidor tem índice único `(user_id, recurring_id, competence_month)` e responde `duplicate`.
+- Ao sair da conta com alterações pendentes, o app avisa que elas serão perdidas.
 
 ## API (resumo, como o app enxerga pelo gateway)
 
@@ -176,7 +183,7 @@ Rotas protegidas exigem `Authorization: Bearer <access token>`. CRUD é feito no
 ## Ambientes
 
 - **Desenvolvimento (Ghost):** `docker compose up -d` sobe MySQL e RabbitMQ; `npm run dev` na raiz sobe gateway, auth e finance; `npx expo start` no `mobile`. O celular acessa o gateway pelo IP da rede local (porta 3333).
-- **Produção (home server):** `docker-compose.prod.yml` com gateway, auth, finance, MySQL e RabbitMQ; só o gateway exposto. Volumes persistentes e backup diário do banco. Para o app funcionar fora de casa o gateway precisa de um endereço público com HTTPS (ex.: domínio próprio + proxy reverso, ou Cloudflare Tunnel).
+- **Produção (home server):** [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) com gateway, auth, finance, MySQL, RabbitMQ e backup diário; só o gateway exposto. Passo a passo em [`deploy/README.md`](../deploy/README.md). Também permite subir só MySQL + RabbitMQ no servidor para desenvolver no Ghost. Para o app funcionar fora de casa o gateway precisa de um endereço público com HTTPS (ex.: domínio próprio + proxy reverso, ou Cloudflare Tunnel).
 
 ### Observações sobre Android
 - Login com Google usa `@react-native-google-signin/google-signin`, que **não roda no Expo Go**: o app passa a usar *development build* (EAS Build na nuvem, ou Android Studio instalado no Ghost para build local).

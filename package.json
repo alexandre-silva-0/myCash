@@ -1,27 +1,28 @@
 {
-    "name":  "mycash",
-    "private":  true,
-    "workspaces":  [
-                       "packages/*",
-                       "services/*"
-                   ],
-    "scripts":  {
-                    "dev":  "concurrently -k -n gateway,auth,finance -c cyan,magenta,yellow \"npm run dev -w @mycash/gateway\" \"npm run dev -w @mycash/auth\" \"npm run dev -w @mycash/finance\"",
-                    "typecheck":  "npm run typecheck --workspaces --if-present",
-                    "infra:up":  "docker compose up -d",
-                    "infra:down":  "docker compose down",
-                    "keys":  "node scripts/generate-jwt-keys.mjs"
-                },
-    "engines":  {
-                    "node":  "\u003e=22"
-                },
-    "devDependencies":  {
-                            "@types/amqplib":  "^0.10.8",
-                            "@types/cors":  "^2.8.19",
-                            "@types/express":  "^5.0.6",
-                            "@types/node":  "^26.6.11",
-                            "concurrently":  "^10.0.7",
-                            "tsx":  "^4.23.15",
-                            "typescript":  "^7.0.2"
-                        }
+    "name": "mycash",
+    "private": true,
+    "workspaces": [
+        "packages/*",
+        "services/*"
+    ],
+    "scripts": {
+        "dev": "concurrently -k -n gateway,auth,finance -c cyan,magenta,yellow \"npm run dev -w @mycash/gateway\" \"npm run dev -w @mycash/auth\" \"npm run dev -w @mycash/finance\"",
+        "typecheck": "npm run typecheck --workspaces --if-present",
+        "infra:up": "docker compose up -d",
+        "infra:down": "docker compose down",
+        "keys": "node scripts/generate-jwt-keys.mjs"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "devDependencies": {
+        "@types/amqplib": "^0.10.8",
+        "@types/cors": "^2.8.19",
+        "@types/express": "^5.0.6",
+        "@types/node": "^26.6.11",
+        "concurrently": "^10.0.7",
+        "esbuild": "^0.28.2",
+        "tsx": "^4.23.15",
+        "typescript": "^7.0.2"
+    }
 }
