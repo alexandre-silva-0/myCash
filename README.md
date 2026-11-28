@@ -38,3 +38,7 @@ npx expo start
 Cada serviço lê o próprio `services/<nome>/.env` (modelo em `.env.example`); sem ele, usa os valores padrão de desenvolvimento.
 
 No celular, o app acessa o gateway pelo IP do computador na rede local: copie `mobile/.env.example` para `mobile/.env` e ajuste `EXPO_PUBLIC_API_URL` (ex.: `http://192.168.1.4:3333`). O Firewall do Windows precisa permitir conexões do Node.js na rede privada.
+
+## Publicar na Google Play
+
+Passo a passo em [docs/PLAY-STORE.md](docs/PLAY-STORE.md): build com EAS (`mobile/eas.json`), pacote `br.com.oasisserver.mycash`, envio e exigências da loja.

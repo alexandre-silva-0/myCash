@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "br.com.oasisserver.mycash",
       "adaptiveIcon": {
         "backgroundColor": "#17171A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
