@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Divider, FAB, SegmentedButtons, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +14,7 @@ import { monthTransactions, setPaid, summarize } from '@/domain/transactions';
 import type { Category, Transaction } from '@/domain/types';
 import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
+import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth, dayLabel, todayIso } from '@/utils/dates';
 import { formatMoney } from '@/utils/format';
@@ -68,15 +70,9 @@ export default function TransactionsScreen() {
           <View style={styles.header}>
             <MonthSwitcher month={month} onChange={setMonth} />
             <View style={styles.summary}>
-              <SummaryBox label="Receitas" value={summary.income} color={theme.finance.income} bg={theme.finance.incomeContainer} icon="↑" />
-              <SummaryBox label="Despesas" value={summary.expense} color={theme.finance.expense} bg={theme.finance.expenseContainer} icon="↓" />
-              <SummaryBox
-                label="Saldo"
-                value={summary.income - summary.expense}
-                color={theme.colors.primary}
-                bg={theme.colors.primaryContainer}
-                icon="="
-              />
+              <SummaryBox label="Receitas" value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
+              <SummaryBox label="Despesas" value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />
+              <SummaryBox label="Saldo" value={summary.income - summary.expense} color={theme.colors.onSurface} icon="scale-balance" />
             </View>
             <SegmentedButtons
               value={filter}
@@ -128,18 +124,38 @@ export default function TransactionsScreen() {
           </EmptyState>
         }
       />
-      <FAB icon="plus" style={[styles.fab, { bottom: 16 + insets.bottom }]} onPress={newEntry} accessibilityLabel="Novo lançamento" />
+      <FAB
+        icon="plus"
+        color={theme.colors.onPrimary}
+        style={[styles.fab, { bottom: 16 + insets.bottom, backgroundColor: theme.colors.primary }]}
+        onPress={newEntry}
+        accessibilityLabel="Novo lançamento"
+      />
     </View>
   );
 }
 
-function SummaryBox({ label, value, color, bg, icon }: { label: string; value: number; color: string; bg: string; icon: string }) {
+function SummaryBox({
+  label,
+  value,
+  color,
+  icon,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  icon: 'arrow-top-right' | 'arrow-bottom-left' | 'scale-balance';
+}) {
+  const theme = useAppTheme();
   return (
-    <View style={[styles.box, { backgroundColor: bg }]}>
-      <Text variant="labelMedium" style={{ color }}>
-        {icon} {label}
-      </Text>
-      <Text variant="titleSmall" numberOfLines={1} adjustsFontSizeToFit style={[styles.boxValue, { color }]}>
+    <View style={[styles.box, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+      <View style={styles.boxLabel}>
+        <MaterialCommunityIcons name={icon} size={14} color={color} />
+        <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          {label}
+        </Text>
+      </View>
+      <Text variant="titleSmall" numberOfLines={1} adjustsFontSizeToFit style={[styles.boxValue, moneyText, { color }]}>
         {formatMoney(value)}
       </Text>
     </View>
@@ -151,9 +167,10 @@ const styles = StyleSheet.create({
   content: { padding: 16, maxWidth: 720, width: '100%', alignSelf: 'center' },
   header: { gap: 12, marginBottom: 4 },
   summary: { flexDirection: 'row', gap: 8 },
-  box: { flex: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
+  box: { flex: 1, borderRadius: 16, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
+  boxLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   boxValue: { fontWeight: '700' },
-  sectionTitle: { marginTop: 16, marginBottom: 6, marginLeft: 4 },
+  sectionTitle: { marginTop: 18, marginBottom: 6, marginLeft: 4, fontWeight: '600' },
   card: { borderLeftWidth: 1, borderRightWidth: 1, overflow: 'hidden' },
   cardTop: { borderTopWidth: 1, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   cardBottom: { borderBottomWidth: 1, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },

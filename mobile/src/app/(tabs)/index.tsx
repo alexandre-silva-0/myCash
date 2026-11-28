@@ -1,8 +1,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Divider, Text } from 'react-native-paper';
+import { Button, Divider, Text, TouchableRipple } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
 import { CategoryIcon } from '@/components/category-icon';
@@ -14,6 +14,7 @@ import { monthTransactions, recentTransactions, setPaid, summarize } from '@/dom
 import type { Category } from '@/domain/types';
 import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
+import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth } from '@/utils/dates';
 import { formatMoney, formatMonth } from '@/utils/format';
@@ -72,35 +73,36 @@ export default function HomeScreen() {
       <View style={[styles.hero, { backgroundColor: theme.finance.hero }]}>
         <View style={[styles.blob, styles.blobA, { backgroundColor: theme.finance.heroAccent }]} />
         <View style={[styles.blob, styles.blobB, { backgroundColor: theme.finance.heroAccent }]} />
+        <View style={[styles.ring, { borderColor: theme.finance.heroBox }]} />
         <Text variant="labelLarge" style={{ color: theme.finance.onHeroMuted }}>
           Saldo previsto · {formatMonth(month)}
         </Text>
-        <Text variant="displaySmall" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text variant="displaySmall" style={[styles.heroValue, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
           {formatMoney(s.income - s.expense)}
         </Text>
         <Text variant="bodySmall" style={{ color: theme.finance.onHeroMuted }}>
           Realizado até agora: {formatMoney(s.incomeDone - s.expenseDone)}
         </Text>
         <View style={styles.heroRow}>
-          <View style={[styles.heroBox, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+          <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
             <View style={styles.heroLabel}>
-              <MaterialCommunityIcons name="arrow-up-circle" size={16} color="#6EE7B7" />
+              <MaterialCommunityIcons name="arrow-up-circle" size={16} color={theme.finance.heroIncome} />
               <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
                 Receitas
               </Text>
             </View>
-            <Text variant="titleMedium" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(s.income)}
             </Text>
           </View>
-          <View style={[styles.heroBox, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+          <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
             <View style={styles.heroLabel}>
-              <MaterialCommunityIcons name="arrow-down-circle" size={16} color="#FDA4AF" />
+              <MaterialCommunityIcons name="arrow-down-circle" size={16} color={theme.finance.heroExpense} />
               <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
                 Despesas
               </Text>
             </View>
-            <Text variant="titleMedium" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
               {formatMoney(s.expense)}
             </Text>
           </View>
@@ -109,24 +111,20 @@ export default function HomeScreen() {
 
       {/* Atalhos */}
       <View style={styles.actions}>
-        <Button
-          mode="contained-tonal"
-          icon="arrow-down"
-          style={styles.flex}
-          buttonColor={theme.finance.expenseContainer}
-          textColor={theme.finance.expense}
-          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}>
-          Despesa
-        </Button>
-        <Button
-          mode="contained-tonal"
-          icon="arrow-up"
-          style={styles.flex}
-          buttonColor={theme.finance.incomeContainer}
-          textColor={theme.finance.income}
-          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'income' } })}>
-          Receita
-        </Button>
+        <QuickAction
+          icon="arrow-bottom-left"
+          label="Nova despesa"
+          color={theme.finance.expense}
+          bg={theme.finance.expenseContainer}
+          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}
+        />
+        <QuickAction
+          icon="arrow-top-right"
+          label="Nova receita"
+          color={theme.finance.income}
+          bg={theme.finance.incomeContainer}
+          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'income' } })}
+        />
       </View>
 
       {/* Pendências */}
@@ -182,7 +180,7 @@ export default function HomeScreen() {
                       <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
                         {cat?.name ?? 'Sem categoria'}
                       </Text>
-                      <Text variant="bodyMedium" style={styles.bold}>
+                      <Text variant="bodyMedium" style={[styles.bold, moneyText]}>
                         {formatMoney(total)}
                       </Text>
                     </View>
@@ -240,18 +238,45 @@ export default function HomeScreen() {
   );
 }
 
+type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+function QuickAction({ icon, label, color, bg, onPress }: { icon: IconName; label: string; color: string; bg: string; onPress: () => void }) {
+  const theme = useAppTheme();
+  return (
+    <TouchableRipple
+      onPress={onPress}
+      accessibilityRole="button"
+      borderless
+      style={[styles.action, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+      <View style={styles.actionInner}>
+        <View style={[styles.actionIcon, { backgroundColor: bg }]}>
+          <MaterialCommunityIcons name={icon} size={20} color={color} />
+        </View>
+        <Text variant="titleSmall" style={styles.bold}>
+          {label}
+        </Text>
+      </View>
+    </TouchableRipple>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 16, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
   hero: { borderRadius: 28, padding: 20, gap: 4, overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, opacity: 0.55 },
-  blobA: { width: 220, height: 220, top: -90, right: -60 },
-  blobB: { width: 140, height: 140, bottom: -70, left: -30, opacity: 0.35 },
+  heroValue: { fontWeight: '800', letterSpacing: -0.5 },
+  blob: { position: 'absolute', borderRadius: 999, opacity: 0.5 },
+  blobA: { width: 200, height: 200, top: -110, right: -50 },
+  blobB: { width: 120, height: 120, top: -40, right: -80, opacity: 0.3 },
+  ring: { position: 'absolute', width: 260, height: 260, borderRadius: 130, borderWidth: 24, bottom: -170, left: -90 },
   heroRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   heroBox: { flex: 1, borderRadius: 18, padding: 12, gap: 2 },
   heroLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   actions: { flexDirection: 'row', gap: 10 },
+  action: { flex: 1, borderRadius: 20, borderWidth: 1 },
+  actionInner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  actionIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   section: { gap: 8 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   card: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },

@@ -61,9 +61,11 @@ export default function SettingsScreen() {
     else void signOut();
   }
 
+  const group = [styles.group, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }];
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Card mode="contained">
+      <Card mode="contained" style={group}>
         <Card.Title
           title={user.name}
           subtitle={user.email}
@@ -73,20 +75,22 @@ export default function SettingsScreen() {
 
       <List.Section>
         <List.Subheader>Organização</List.Subheader>
-        <List.Item
-          title="Categorias"
-          description="Criar, editar e arquivar categorias"
-          left={(props) => <List.Icon {...props} icon="shape-outline" />}
-          right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => router.push('/categories')}
-        />
-        <List.Item
-          title="Fixos do mês"
-          description="Gastos fixos e receitas mensais"
-          left={(props) => <List.Icon {...props} icon="repeat" />}
-          right={(props) => <List.Icon {...props} icon="chevron-right" />}
-          onPress={() => router.push('/recurring')}
-        />
+        <View style={group}>
+          <List.Item
+            title="Categorias"
+            description="Criar, editar e arquivar categorias"
+            left={(props) => <List.Icon {...props} icon="shape-outline" />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            onPress={() => router.push('/categories')}
+          />
+          <List.Item
+            title="Fixos do mês"
+            description="Gastos fixos e receitas mensais"
+            left={(props) => <List.Icon {...props} icon="repeat" />}
+            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            onPress={() => router.push('/recurring')}
+          />
+        </View>
       </List.Section>
 
       <List.Section>
@@ -106,53 +110,57 @@ export default function SettingsScreen() {
 
       <List.Section>
         <List.Subheader>Sincronização</List.Subheader>
-        <List.Item
-          title={describeSync(sync)}
-          titleNumberOfLines={2}
-          description={
-            sync.pending > 0
-              ? `${sync.pending} ${sync.pending === 1 ? 'alteração aguardando' : 'alterações aguardando'} envio`
-              : 'Todos os dados estão no servidor'
-          }
-          left={(props) => (
-            <List.Icon
-              {...props}
-              icon={sync.status === 'offline' ? 'cloud-off-outline' : sync.status === 'error' ? 'cloud-alert-outline' : 'cloud-check-outline'}
-              color={sync.status === 'error' ? theme.colors.error : props.color}
-            />
+        <View style={[group, styles.groupPad]}>
+          <List.Item
+            title={describeSync(sync)}
+            titleNumberOfLines={2}
+            description={
+              sync.pending > 0
+                ? `${sync.pending} ${sync.pending === 1 ? 'alteração aguardando' : 'alterações aguardando'} envio`
+                : 'Todos os dados estão no servidor'
+            }
+            left={(props) => (
+              <List.Icon
+                {...props}
+                icon={sync.status === 'offline' ? 'cloud-off-outline' : sync.status === 'error' ? 'cloud-alert-outline' : 'cloud-check-outline'}
+                color={sync.status === 'error' ? theme.colors.error : props.color}
+              />
+            )}
+          />
+          {sync.rejected > 0 && (
+            <HelperText type="error" style={styles.indent}>
+              {sync.rejected} {sync.rejected === 1 ? 'registro foi recusado' : 'registros foram recusados'} pelo servidor.
+            </HelperText>
           )}
-        />
-        {sync.rejected > 0 && (
-          <HelperText type="error" style={styles.indent}>
-            {sync.rejected} {sync.rejected === 1 ? 'registro foi recusado' : 'registros foram recusados'} pelo servidor.
-          </HelperText>
-        )}
-        <Button
-          mode="outlined"
-          icon="sync"
-          onPress={() => void syncNow()}
-          loading={sync.status === 'syncing'}
-          disabled={sync.status === 'syncing'}
-          style={styles.indent}>
-          Sincronizar agora
-        </Button>
+          <Button
+            mode="outlined"
+            icon="sync"
+            onPress={() => void syncNow()}
+            loading={sync.status === 'syncing'}
+            disabled={sync.status === 'syncing'}
+            style={styles.indent}>
+            Sincronizar agora
+          </Button>
+        </View>
       </List.Section>
 
       <List.Section>
         <List.Subheader>Conta</List.Subheader>
-        <List.Item
-          title="Sair"
-          description="Desconectar este aparelho"
-          left={(props) => <List.Icon {...props} icon="logout" />}
-          onPress={handleSignOut}
-        />
-        <List.Item
-          title="Excluir conta"
-          description="Apaga sua conta e todos os seus dados"
-          titleStyle={{ color: theme.colors.error }}
-          left={(props) => <List.Icon {...props} icon="delete-outline" color={theme.colors.error} />}
-          onPress={() => setConfirmDelete(true)}
-        />
+        <View style={group}>
+          <List.Item
+            title="Sair"
+            description="Desconectar este aparelho"
+            left={(props) => <List.Icon {...props} icon="logout" />}
+            onPress={handleSignOut}
+          />
+          <List.Item
+            title="Excluir conta"
+            description="Apaga sua conta e todos os seus dados"
+            titleStyle={{ color: theme.colors.error }}
+            left={(props) => <List.Icon {...props} icon="delete-outline" color={theme.colors.error} />}
+            onPress={() => setConfirmDelete(true)}
+          />
+        </View>
       </List.Section>
 
       <Portal>
@@ -209,4 +217,6 @@ const styles = StyleSheet.create({
   container: { padding: 16, gap: 8, maxWidth: 720, width: '100%', alignSelf: 'center' },
   center: { textAlign: 'center' },
   indent: { marginHorizontal: 16 },
+  group: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  groupPad: { paddingBottom: 16 },
 });

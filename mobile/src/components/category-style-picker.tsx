@@ -24,13 +24,16 @@ export function CategoryStylePicker({
 }) {
   const theme = useAppTheme();
   const cell = compact ? 38 : 44;
+  // A cor atual aparece mesmo se não estiver na lista (categorias antigas ou padrão do servidor).
+  const known = CATEGORY_COLORS.some((c) => c.toLowerCase() === color.toLowerCase());
+  const colors = known || !color ? CATEGORY_COLORS : [color, ...CATEGORY_COLORS];
   return (
     <View style={styles.gap}>
       <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
         Cor
       </Text>
       <View style={styles.wrap}>
-        {CATEGORY_COLORS.map((c) => (
+        {colors.map((c) => (
           <Pressable
             key={c}
             onPress={() => onColor(c)}

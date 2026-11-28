@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import type { Category, Transaction } from "@/domain/types";
+import { moneyText } from "@/theme";
 import { useAppTheme } from "@/theme/use-app-theme";
 import { shortDate, todayIso } from "@/utils/dates";
 import { formatMoney } from "@/utils/format";
@@ -84,6 +85,7 @@ export function TransactionItem({
               variant="titleSmall"
               style={[
                 styles.amount,
+                moneyText,
                 {
                   color: income ? theme.finance.income : theme.colors.onSurface,
                 },

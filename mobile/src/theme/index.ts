@@ -6,8 +6,11 @@ import {
 import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
 /**
- * Paleta do MyCash: índigo/violeta como cor principal, verde-esmeralda para
- * receitas, rosa-coral para despesas e âmbar para alertas.
+ * Paleta do MyCash: "papel e tinta" com cobalto.
+ * Claro: fundo papel quente, cartões brancos, texto cor de tinta e o cartão de
+ * saldo em tinta escura. Escuro: grafite neutro com o cartão de saldo em cobalto.
+ * Verde para receitas, vermelho-tijolo para despesas, âmbar para pendências.
+ * Contrastes de texto conferidos (WCAG AA, 4,5:1) contra superfície e fundo.
  */
 export interface FinanceColors {
   income: string;
@@ -15,39 +18,53 @@ export interface FinanceColors {
   expense: string;
   expenseContainer: string;
   warning: string;
-  /** Cartão de destaque (saldo) e seu texto. */
+  warningContainer: string;
+  /** Cartão de destaque (saldo), suas caixas internas e textos. */
   hero: string;
   heroAccent: string;
+  heroBox: string;
   onHero: string;
   onHeroMuted: string;
+  heroIncome: string;
+  heroExpense: string;
   /** Cores dos gráficos (validadas para daltonismo: protan/deutan/tritan). */
   chart: { income: string; expense: string; fixed: string; installments: string };
 }
 
+const chart = { income: '#0D9488', expense: '#E11D48', fixed: '#3B5BDB', installments: '#EA580C' };
+
 const lightFinance: FinanceColors = {
-  income: '#059669',
-  incomeContainer: '#D1FAE5',
-  expense: '#E11D48',
-  expenseContainer: '#FFE4E6',
-  warning: '#D97706',
-  hero: '#4F46E5',
-  heroAccent: '#7C3AED',
+  income: '#0B7A50',
+  incomeContainer: '#E0F2E8',
+  expense: '#BF2F28',
+  expenseContainer: '#FBE7E3',
+  warning: '#A35C00',
+  warningContainer: '#FBEFD9',
+  hero: '#17171A',
+  heroAccent: '#2346D8',
+  heroBox: 'rgba(255,255,255,0.08)',
   onHero: '#FFFFFF',
-  onHeroMuted: '#E0E7FF',
-  chart: { income: '#0D9488', expense: '#E11D48', fixed: '#6366F1', installments: '#EA580C' },
+  onHeroMuted: '#B9B5AC',
+  heroIncome: '#5EE0A6',
+  heroExpense: '#FF9A8F',
+  chart,
 };
 
 const darkFinance: FinanceColors = {
-  income: '#34D399',
-  incomeContainer: '#064E3B',
-  expense: '#FB7185',
-  expenseContainer: '#4C0519',
-  warning: '#FBBF24',
-  hero: '#4338CA',
-  heroAccent: '#6D28D9',
+  income: '#47D79A',
+  incomeContainer: '#0F3A28',
+  expense: '#FF8A7E',
+  expenseContainer: '#4A1712',
+  warning: '#F2B24A',
+  warningContainer: '#3D2A08',
+  hero: '#1F3AB8',
+  heroAccent: '#3F63F2',
+  heroBox: 'rgba(255,255,255,0.12)',
   onHero: '#FFFFFF',
-  onHeroMuted: '#C7D2FE',
-  chart: { income: '#0D9488', expense: '#E11D48', fixed: '#6366F1', installments: '#EA580C' },
+  onHeroMuted: '#C9D3FF',
+  heroIncome: '#7CF0BE',
+  heroExpense: '#FFB4AB',
+  chart,
 };
 
 export type AppTheme = MD3Theme & { finance: FinanceColors };
@@ -57,38 +74,43 @@ export const lightTheme: AppTheme = {
   roundness: 4,
   colors: {
     ...MD3LightTheme.colors,
-    primary: '#4F46E5',
+    primary: '#2346D8',
     onPrimary: '#FFFFFF',
-    primaryContainer: '#E0E7FF',
-    onPrimaryContainer: '#1E1B4B',
-    secondary: '#7C3AED',
+    primaryContainer: '#E4E9FF',
+    onPrimaryContainer: '#0D1D6B',
+    secondary: '#57524A',
     onSecondary: '#FFFFFF',
-    secondaryContainer: '#EDE9FE',
-    onSecondaryContainer: '#2E1065',
-    tertiary: '#0891B2',
+    secondaryContainer: '#ECE7DC',
+    onSecondaryContainer: '#2B2823',
+    tertiary: '#0E7490',
     onTertiary: '#FFFFFF',
-    tertiaryContainer: '#CFFAFE',
+    tertiaryContainer: '#D5F1F7',
     onTertiaryContainer: '#083344',
-    background: '#F4F5FB',
-    onBackground: '#1A1B2E',
+    background: '#F4F1EA',
+    onBackground: '#1B1A17',
     surface: '#FFFFFF',
-    onSurface: '#1A1B2E',
-    surfaceVariant: '#E8E9F3',
-    onSurfaceVariant: '#5B5D78',
-    outline: '#8A8CA8',
-    outlineVariant: '#DCDDEB',
-    error: '#E11D48',
-    errorContainer: '#FFE4E6',
-    inverseSurface: '#2B2C42',
-    inverseOnSurface: '#F1F1FA',
-    inversePrimary: '#A5B4FC',
+    onSurface: '#1B1A17',
+    surfaceVariant: '#EEEAE1',
+    onSurfaceVariant: '#67635A',
+    surfaceDisabled: 'rgba(27,26,23,0.12)',
+    onSurfaceDisabled: 'rgba(27,26,23,0.38)',
+    outline: '#A39E92',
+    outlineVariant: '#E5E0D5',
+    error: '#BF2F28',
+    onError: '#FFFFFF',
+    errorContainer: '#FBE7E3',
+    onErrorContainer: '#5C120D',
+    inverseSurface: '#2A2926',
+    inverseOnSurface: '#F4F1EA',
+    inversePrimary: '#93A8FF',
+    backdrop: 'rgba(23,23,26,0.45)',
     elevation: {
       level0: 'transparent',
       level1: '#FFFFFF',
-      level2: '#F7F7FD',
-      level3: '#F1F2FB',
-      level4: '#EEEFFA',
-      level5: '#EAEBF8',
+      level2: '#FCFBF8',
+      level3: '#F9F7F3',
+      level4: '#F7F5F0',
+      level5: '#F5F3ED',
     },
   },
   finance: lightFinance,
@@ -99,38 +121,43 @@ export const darkTheme: AppTheme = {
   roundness: 4,
   colors: {
     ...MD3DarkTheme.colors,
-    primary: '#A5B4FC',
-    onPrimary: '#1E1B4B',
-    primaryContainer: '#3730A3',
-    onPrimaryContainer: '#E0E7FF',
-    secondary: '#C4B5FD',
-    onSecondary: '#2E1065',
-    secondaryContainer: '#4C1D95',
-    onSecondaryContainer: '#EDE9FE',
-    tertiary: '#67E8F9',
+    primary: '#93A8FF',
+    onPrimary: '#0A1A66',
+    primaryContainer: '#1F338F',
+    onPrimaryContainer: '#DEE4FF',
+    secondary: '#CFC9BD',
+    onSecondary: '#2B2823',
+    secondaryContainer: '#34322D',
+    onSecondaryContainer: '#ECE7DC',
+    tertiary: '#67D4EB',
     onTertiary: '#083344',
-    tertiaryContainer: '#155E75',
-    onTertiaryContainer: '#CFFAFE',
-    background: '#0B0C18',
-    onBackground: '#E8E8F5',
-    surface: '#14152A',
-    onSurface: '#E8E8F5',
-    surfaceVariant: '#24253D',
-    onSurfaceVariant: '#A9AAC8',
-    outline: '#6E7092',
-    outlineVariant: '#2C2E4A',
-    error: '#FB7185',
-    errorContainer: '#4C0519',
-    inverseSurface: '#E8E8F5',
-    inverseOnSurface: '#1A1B2E',
-    inversePrimary: '#4F46E5',
+    tertiaryContainer: '#145466',
+    onTertiaryContainer: '#D5F1F7',
+    background: '#0E0F11',
+    onBackground: '#ECEAE5',
+    surface: '#17181B',
+    onSurface: '#ECEAE5',
+    surfaceVariant: '#222429',
+    onSurfaceVariant: '#A29F98',
+    surfaceDisabled: 'rgba(236,234,229,0.12)',
+    onSurfaceDisabled: 'rgba(236,234,229,0.38)',
+    outline: '#6C6A65',
+    outlineVariant: '#2B2D32',
+    error: '#FF8A7E',
+    onError: '#4A1712',
+    errorContainer: '#4A1712',
+    onErrorContainer: '#FFDAD5',
+    inverseSurface: '#ECEAE5',
+    inverseOnSurface: '#1B1A17',
+    inversePrimary: '#2346D8',
+    backdrop: 'rgba(0,0,0,0.6)',
     elevation: {
       level0: 'transparent',
-      level1: '#15162C',
-      level2: '#1A1B33',
-      level3: '#1F2039',
-      level4: '#21223C',
-      level5: '#252641',
+      level1: '#1A1B1F',
+      level2: '#1E1F23',
+      level3: '#222327',
+      level4: '#24252A',
+      level5: '#27282D',
     },
   },
   finance: darkFinance,
@@ -152,11 +179,14 @@ export function toNavigationTheme(theme: AppTheme): NavTheme {
   };
 }
 
+/** Estilo de números de dinheiro: algarismos de mesma largura, para alinhar valores. */
+export const moneyText = { fontVariant: ['tabular-nums' as const] };
+
 /** Cores para categorias (seletor de cor). */
 export const CATEGORY_COLORS = [
-  '#6366F1', '#8B5CF6', '#EC4899', '#F43F5E', '#F97316', '#F59E0B',
-  '#EAB308', '#84CC16', '#10B981', '#14B8A6', '#06B6D4', '#3B82F6',
-  '#64748B', '#A16207',
+  '#3B5BDB', '#7048E8', '#D6336C', '#E03131', '#E8590C', '#F08C00',
+  '#C9A227', '#66A80F', '#2F9E44', '#0C8599', '#1098AD', '#1C7ED6',
+  '#5C6370', '#8D6E4E',
 ];
 
 /** Ícones para categorias (MaterialCommunityIcons), em grupos. */

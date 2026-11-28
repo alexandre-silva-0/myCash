@@ -125,7 +125,7 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 
 ### 9. Aparência
 - Tema claro e escuro: segue o sistema, ou Claro/Escuro escolhido em Ajustes › Aparência (guardado no aparelho).
-- Paleta (`mobile/src/theme/index.ts`): primária índigo `#4F46E5` (escuro: `#A5B4FC`) com violeta `#7C3AED` de apoio; receitas verde-esmeralda `#059669` (escuro `#34D399`), despesas rosa-coral `#E11D48` (escuro `#FB7185`), alerta âmbar `#D97706`. Fundo claro `#F4F5FB`, escuro `#0B0C18`. Cartão de saldo em índigo com detalhes em violeta.
+- Paleta (`mobile/src/theme/index.ts`), estilo "papel e tinta" com cobalto: fundo claro papel quente `#F4F1EA` com cartões brancos e texto cor de tinta `#1B1A17`; escuro em grafite `#0E0F11` / `#17181B`. Primária cobalto `#2346D8` (escuro `#93A8FF`). Receitas verde `#0B7A50` (escuro `#47D79A`), despesas vermelho-tijolo `#BF2F28` (escuro `#FF8A7E`), pendências âmbar `#A35C00` (escuro `#F2B24A`). Cartão de saldo em tinta `#17171A` no claro e em cobalto `#1F3AB8` no escuro. Textos com contraste AA (4,5:1) conferido; valores em dinheiro com algarismos de largura fixa. Gráficos: receitas `#0D9488`, despesas `#E11D48`, fixos `#3B5BDB`, parcelas `#EA580C` (validados para daltonismo).
 - Valores formatados `R$ 1.234,56`; datas `dd/mm/aaaa`.
 
 ## Modelo de dados (MySQL)

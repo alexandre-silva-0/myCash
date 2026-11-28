@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +15,7 @@ import { monthTransactions, summarize } from '@/domain/transactions';
 import type { Category, EntryType } from '@/domain/types';
 import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
+import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { addMonths, currentMonth, monthShortLabel } from '@/utils/dates';
 import { formatMoney, formatMonth } from '@/utils/format';
@@ -67,10 +69,13 @@ export default function ReportsScreen() {
       {/* Resumo do mês */}
       <View style={styles.kpis}>
         <View style={[styles.kpi, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text variant="labelMedium" style={muted}>
-            Receitas
-          </Text>
-          <Text variant="titleMedium" style={styles.bold} numberOfLines={1} adjustsFontSizeToFit>
+          <View style={styles.kpiLabel}>
+            <MaterialCommunityIcons name="arrow-top-right" size={14} color={theme.finance.income} />
+            <Text variant="labelMedium" style={muted}>
+              Receitas
+            </Text>
+          </View>
+          <Text variant="titleMedium" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
             {formatMoney(s.income)}
           </Text>
           <Text variant="labelSmall" style={muted}>
@@ -78,10 +83,13 @@ export default function ReportsScreen() {
           </Text>
         </View>
         <View style={[styles.kpi, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text variant="labelMedium" style={muted}>
-            Despesas
-          </Text>
-          <Text variant="titleMedium" style={styles.bold} numberOfLines={1} adjustsFontSizeToFit>
+          <View style={styles.kpiLabel}>
+            <MaterialCommunityIcons name="arrow-bottom-left" size={14} color={theme.finance.expense} />
+            <Text variant="labelMedium" style={muted}>
+              Despesas
+            </Text>
+          </View>
+          <Text variant="titleMedium" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
             {formatMoney(s.expense)}
           </Text>
           <Text variant="labelSmall" style={muted}>
@@ -98,7 +106,7 @@ export default function ReportsScreen() {
             Fixos {formatMoney(s.fixed)} · variáveis e parcelas {formatMoney(s.variable)}
           </Text>
         </View>
-        <Text variant="titleLarge" style={[styles.bold, { color: theme.colors.onPrimaryContainer }]}>
+        <Text variant="titleLarge" style={[styles.bold, moneyText, { color: theme.colors.onPrimaryContainer }]}>
           {formatMoney(s.income - s.expense)}
         </Text>
       </View>
@@ -269,7 +277,7 @@ function DetailValue({ label, value, color }: { label: string; value: number; co
           {label}
         </Text>
       </View>
-      <Text variant="titleSmall" style={styles.bold} numberOfLines={1} adjustsFontSizeToFit>
+      <Text variant="titleSmall" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
         {formatMoney(value)}
       </Text>
     </View>
@@ -282,6 +290,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   kpis: { flexDirection: 'row', gap: 10 },
   kpi: { flex: 1, borderRadius: 18, borderWidth: 1, padding: 14, gap: 2 },
+  kpiLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14 },
   card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 14 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
