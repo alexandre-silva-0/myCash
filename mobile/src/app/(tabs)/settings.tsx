@@ -1,10 +1,12 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { Avatar, Button, Card, Dialog, HelperText, List, Portal, Text, useTheme } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, Dialog, HelperText, List, Portal, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
 import { syncNow, useSyncState, type SyncState } from '@/sync/sync-manager';
+import { useThemePreference, type ThemePreference } from '@/theme/theme-preference';
 
 function initials(name: string) {
   return name
@@ -28,6 +30,7 @@ function describeSync(s: SyncState): string {
 
 export default function SettingsScreen() {
   const theme = useTheme();
+  const { preference, setPreference } = useThemePreference();
   const { user, signOut, deleteAccount } = useAuth();
   const sync = useSyncState();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -67,6 +70,39 @@ export default function SettingsScreen() {
           left={(props) => <Avatar.Text {...props} label={initials(user.name)} />}
         />
       </Card>
+
+      <List.Section>
+        <List.Subheader>Organização</List.Subheader>
+        <List.Item
+          title="Categorias"
+          description="Criar, editar e arquivar categorias"
+          left={(props) => <List.Icon {...props} icon="shape-outline" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => router.push('/categories')}
+        />
+        <List.Item
+          title="Fixos do mês"
+          description="Gastos fixos e receitas mensais"
+          left={(props) => <List.Icon {...props} icon="repeat" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => router.push('/recurring')}
+        />
+      </List.Section>
+
+      <List.Section>
+        <List.Subheader>Aparência</List.Subheader>
+        <View style={styles.indent}>
+          <SegmentedButtons
+            value={preference}
+            onValueChange={(v) => setPreference(v as ThemePreference)}
+            buttons={[
+              { value: 'system', label: 'Sistema', icon: 'theme-light-dark' },
+              { value: 'light', label: 'Claro', icon: 'white-balance-sunny' },
+              { value: 'dark', label: 'Escuro', icon: 'weather-night' },
+            ]}
+          />
+        </View>
+      </List.Section>
 
       <List.Section>
         <List.Subheader>Sincronização</List.Subheader>
@@ -170,7 +206,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 8 },
+  container: { padding: 16, gap: 8, maxWidth: 720, width: '100%', alignSelf: 'center' },
   center: { textAlign: 'center' },
   indent: { marginHorizontal: 16 },
 });

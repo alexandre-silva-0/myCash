@@ -57,10 +57,43 @@ export async function getRecord<T extends BaseRecord>(table: TableName, id: stri
   return row ? fromSqlRow<T>(table, row) : null;
 }
 
+export interface WriteOptions {
+  /** Não avisa telas/sincronização (quem chamou avisa uma vez no fim, com notifyChanged). */
+  silent?: boolean;
+}
+
+export interface InsertOptions extends WriteOptions {
+  /**
+   * Data de alteração gravada. Lançamentos gerados automaticamente usam uma data antiga,
+   * para que qualquer edição real (deste ou de outro aparelho) vença o conflito.
+   */
+  updatedAt?: string;
+}
+
+/** Avisa telas e sincronização depois de escritas silenciosas. */
+export function notifyChanged(tables: TableName[]): void {
+  emitDataChanged(tables, 'local');
+}
+
+/** Executa várias escritas numa transação do SQLite. */
+export async function inTransaction(fn: () => Promise<void>): Promise<void> {
+  await getDb().withTransactionAsync(fn);
+}
+
 /** Cria um registro local. */
-export async function insertRecord<T extends BaseRecord>(table: TableName, data: NewRecord<T>): Promise<T> {
+export async function insertRecord<T extends BaseRecord>(
+  table: TableName,
+  data: NewRecord<T>,
+  opts: InsertOptions = {},
+): Promise<T> {
   const now = nowIso();
-  const record = { ...data, id: data.id ?? randomUUID(), createdAt: now, updatedAt: now, deletedAt: null } as unknown as T;
+  const record = {
+    ...data,
+    id: data.id ?? randomUUID(),
+    createdAt: now,
+    updatedAt: opts.updatedAt ?? now,
+    deletedAt: null,
+  } as unknown as T;
   const def = TABLE_BY_NAME[table];
   const cols = ['id', 'createdAt', 'updatedAt', 'deletedAt', ...def.columns.map((c) => c.name)];
   const values = cols.map((c) => toSqlValue((record as Row)[c]));
@@ -68,7 +101,7 @@ export async function insertRecord<T extends BaseRecord>(table: TableName, data:
     `INSERT INTO ${table} (${cols.join(', ')}, dirty) VALUES (${cols.map(() => '?').join(', ')}, 1)`,
     values,
   );
-  emitDataChanged([table], 'local');
+  if (!opts.silent) emitDataChanged([table], 'local');
   return record;
 }
 
@@ -77,6 +110,7 @@ export async function updateRecord<T extends BaseRecord>(
   table: TableName,
   id: string,
   changes: Partial<Omit<T, keyof BaseRecord>>,
+  opts: WriteOptions = {},
 ): Promise<void> {
   const allowed = new Set(TABLE_BY_NAME[table].columns.map((c) => c.name));
   const entries = Object.entries(changes).filter(([k]) => allowed.has(k));
@@ -86,12 +120,36 @@ export async function updateRecord<T extends BaseRecord>(
     nowIso(),
     id,
   ]);
-  emitDataChanged([table], 'local');
+  if (!opts.silent) emitDataChanged([table], 'local');
 }
 
 /** Exclusão lógica: o registro some das listas e a exclusão é sincronizada. */
-export async function deleteRecord(table: TableName, id: string): Promise<void> {
+export async function deleteRecord(table: TableName, id: string, opts: WriteOptions = {}): Promise<void> {
   const now = nowIso();
   await getDb().runAsync(`UPDATE ${table} SET deletedAt = ?, updatedAt = ?, dirty = 1 WHERE id = ?`, now, now, id);
-  emitDataChanged([table], 'local');
+  if (!opts.silent) emitDataChanged([table], 'local');
+}
+
+/** Desfaz uma exclusão lógica, aplicando também `changes`. */
+export async function restoreRecord<T extends BaseRecord>(
+  table: TableName,
+  id: string,
+  changes: Partial<Omit<T, keyof BaseRecord>>,
+  opts: WriteOptions = {},
+): Promise<void> {
+  const allowed = new Set(TABLE_BY_NAME[table].columns.map((c) => c.name));
+  const entries = Object.entries(changes).filter(([k]) => allowed.has(k));
+  const sets = [...entries.map(([k]) => `${k} = ?`), 'deletedAt = NULL', 'updatedAt = ?', 'dirty = 1'];
+  await getDb().runAsync(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ?`, [
+    ...entries.map(([, v]) => toSqlValue(v)),
+    nowIso(),
+    id,
+  ]);
+  if (!opts.silent) emitDataChanged([table], 'local');
+}
+
+/** Se existe um registro com esse id, inclusive excluído. */
+export async function recordExists(table: TableName, id: string): Promise<boolean> {
+  const row = await getDb().getFirstAsync<{ id: string }>(`SELECT id FROM ${table} WHERE id = ?`, id);
+  return row !== null;
 }

@@ -1,56 +1,265 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { router } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Text } from 'react-native-paper';
+import { Button, Divider, Text } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
+import { CategoryIcon } from '@/components/category-icon';
+import { EmptyState } from '@/components/empty-state';
+import { TransactionItem } from '@/components/transaction-item';
+import { listCategories } from '@/domain/categories';
+import { ensureRecurringForMonth } from '@/domain/recurring';
+import { monthTransactions, recentTransactions, setPaid, summarize } from '@/domain/transactions';
+import type { Category } from '@/domain/types';
+import { useLiveQuery } from '@/db/use-live-query';
+import { useSyncState } from '@/sync/sync-manager';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { currentMonth } from '@/utils/dates';
 import { formatMoney, formatMonth } from '@/utils/format';
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
 export default function HomeScreen() {
   const theme = useAppTheme();
   const { user } = useAuth();
-  const now = new Date();
-  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const month = currentMonth();
+  const sync = useSyncState();
 
-  // Valores de exemplo até a etapa do banco local.
-  const income = 0;
-  const expenses = 0;
+  useEffect(() => {
+    void ensureRecurringForMonth(month);
+  }, [month, sync.lastSyncedAt]);
+
+  const { data: list = [] } = useLiveQuery(() => monthTransactions(month), [month], ['transactions']);
+  const { data: recent = [] } = useLiveQuery(() => recentTransactions(5), [], ['transactions']);
+  const { data: categories = [] } = useLiveQuery(() => listCategories(true), [], ['categories']);
+  const byId = useMemo(() => new Map<string, Category>(categories.map((c) => [c.id, c])), [categories]);
+
+  const s = summarize(list);
+  const pending = list.filter((t) => !t.paid).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const toPay = pending.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amountCents, 0);
+  const toReceive = pending.filter((t) => t.type === 'income').reduce((n, t) => n + t.amountCents, 0);
+
+  const byCategory = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const t of list) {
+      if (t.type !== 'expense') continue;
+      const k = t.categoryId ?? '';
+      totals.set(k, (totals.get(k) ?? 0) + t.amountCents);
+    }
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [list]);
+  const maxCat = byCategory[0]?.[1] ?? 0;
+
+  const open = (id: string) => router.push({ pathname: '/transaction-form', params: { id } });
+  const card = { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text variant="headlineSmall">Olá, {user?.name.split(' ')[0]}</Text>
-      <Text variant="titleMedium">{formatMonth(month)}</Text>
+      <View>
+        <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+          {greeting()},
+        </Text>
+        <Text variant="headlineSmall" style={styles.bold}>
+          {user?.name.split(' ')[0]}
+        </Text>
+      </View>
 
-      <Card mode="contained">
-        <Card.Content>
-          <Text variant="labelLarge">Saldo do mês</Text>
-          <Text variant="displaySmall">{formatMoney(income - expenses)}</Text>
-        </Card.Content>
-      </Card>
+      {/* Saldo do mês */}
+      <View style={[styles.hero, { backgroundColor: theme.finance.hero }]}>
+        <View style={[styles.blob, styles.blobA, { backgroundColor: theme.finance.heroAccent }]} />
+        <View style={[styles.blob, styles.blobB, { backgroundColor: theme.finance.heroAccent }]} />
+        <Text variant="labelLarge" style={{ color: theme.finance.onHeroMuted }}>
+          Saldo previsto · {formatMonth(month)}
+        </Text>
+        <Text variant="displaySmall" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+          {formatMoney(s.income - s.expense)}
+        </Text>
+        <Text variant="bodySmall" style={{ color: theme.finance.onHeroMuted }}>
+          Realizado até agora: {formatMoney(s.incomeDone - s.expenseDone)}
+        </Text>
+        <View style={styles.heroRow}>
+          <View style={[styles.heroBox, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+            <View style={styles.heroLabel}>
+              <MaterialCommunityIcons name="arrow-up-circle" size={16} color="#6EE7B7" />
+              <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
+                Receitas
+              </Text>
+            </View>
+            <Text variant="titleMedium" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(s.income)}
+            </Text>
+          </View>
+          <View style={[styles.heroBox, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+            <View style={styles.heroLabel}>
+              <MaterialCommunityIcons name="arrow-down-circle" size={16} color="#FDA4AF" />
+              <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
+                Despesas
+              </Text>
+            </View>
+            <Text variant="titleMedium" style={[styles.bold, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatMoney(s.expense)}
+            </Text>
+          </View>
+        </View>
+      </View>
 
-      <View style={styles.row}>
-        <Card style={styles.flex}>
-          <Card.Content>
-            <Text variant="labelMedium">Receitas</Text>
-            <Text variant="titleLarge" style={{ color: theme.finance.income }}>
-              {formatMoney(income)}
+      {/* Atalhos */}
+      <View style={styles.actions}>
+        <Button
+          mode="contained-tonal"
+          icon="arrow-down"
+          style={styles.flex}
+          buttonColor={theme.finance.expenseContainer}
+          textColor={theme.finance.expense}
+          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}>
+          Despesa
+        </Button>
+        <Button
+          mode="contained-tonal"
+          icon="arrow-up"
+          style={styles.flex}
+          buttonColor={theme.finance.incomeContainer}
+          textColor={theme.finance.income}
+          onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'income' } })}>
+          Receita
+        </Button>
+      </View>
+
+      {/* Pendências */}
+      {pending.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text variant="titleMedium" style={styles.bold}>
+              Pendências do mês
             </Text>
-          </Card.Content>
-        </Card>
-        <Card style={styles.flex}>
-          <Card.Content>
-            <Text variant="labelMedium">Despesas</Text>
-            <Text variant="titleLarge" style={{ color: theme.finance.expense }}>
-              {formatMoney(expenses)}
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {toPay > 0 ? `${formatMoney(toPay)} a pagar` : ''}
+              {toPay > 0 && toReceive > 0 ? ' · ' : ''}
+              {toReceive > 0 ? `${formatMoney(toReceive)} a receber` : ''}
             </Text>
-          </Card.Content>
-        </Card>
+          </View>
+          <View style={[styles.card, card]}>
+            {pending.slice(0, 5).map((t, i) => (
+              <View key={t.id}>
+                {i > 0 && <Divider style={styles.divider} />}
+                <TransactionItem
+                  transaction={t}
+                  category={t.categoryId ? byId.get(t.categoryId) : undefined}
+                  onPress={() => open(t.id)}
+                  onTogglePaid={() => void setPaid(t, true)}
+                  showDate
+                />
+              </View>
+            ))}
+          </View>
+          {pending.length > 5 && (
+            <Button compact onPress={() => router.push('/transactions')} style={styles.more}>
+              Ver todas as {pending.length} pendências
+            </Button>
+          )}
+        </View>
+      )}
+
+      {/* Gastos por categoria */}
+      {byCategory.length > 0 && (
+        <View style={styles.section}>
+          <Text variant="titleMedium" style={styles.bold}>
+            Gastos por categoria
+          </Text>
+          <View style={[styles.card, card, styles.cardPad]}>
+            {byCategory.map(([catId, total]) => {
+              const cat = byId.get(catId);
+              const color = cat?.color ?? theme.colors.outline;
+              return (
+                <View key={catId || 'none'} style={styles.catRow}>
+                  <CategoryIcon icon={cat?.icon} color={cat?.color} size={34} />
+                  <View style={styles.flex}>
+                    <View style={styles.catTop}>
+                      <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
+                        {cat?.name ?? 'Sem categoria'}
+                      </Text>
+                      <Text variant="bodyMedium" style={styles.bold}>
+                        {formatMoney(total)}
+                      </Text>
+                    </View>
+                    <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
+                      <View style={[styles.bar, { backgroundColor: color, width: `${Math.max(4, (total / maxCat) * 100)}%` }]} />
+                    </View>
+                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      {Math.round((total / s.expense) * 100)}% das despesas
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {/* Últimos lançamentos */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text variant="titleMedium" style={styles.bold}>
+            Últimos lançamentos
+          </Text>
+          {recent.length > 0 && (
+            <Button compact onPress={() => router.push('/transactions')}>
+              Ver todos
+            </Button>
+          )}
+        </View>
+        {recent.length === 0 ? (
+          <View style={[styles.card, card]}>
+            <EmptyState
+              icon="wallet-plus-outline"
+              title="Comece pelo seu mês"
+              description="Cadastre seu salário, os gastos fixos e o que for gastando. O MyCash calcula o resto."
+            />
+          </View>
+        ) : (
+          <View style={[styles.card, card]}>
+            {recent.map((t, i) => (
+              <View key={t.id}>
+                {i > 0 && <Divider style={styles.divider} />}
+                <TransactionItem
+                  transaction={t}
+                  category={t.categoryId ? byId.get(t.categoryId) : undefined}
+                  onPress={() => open(t.id)}
+                  showDate
+                />
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12 },
-  row: { flexDirection: 'row', gap: 12 },
+  container: { padding: 16, gap: 16, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
   flex: { flex: 1 },
+  bold: { fontWeight: '700' },
+  hero: { borderRadius: 28, padding: 20, gap: 4, overflow: 'hidden' },
+  blob: { position: 'absolute', borderRadius: 999, opacity: 0.55 },
+  blobA: { width: 220, height: 220, top: -90, right: -60 },
+  blobB: { width: 140, height: 140, bottom: -70, left: -30, opacity: 0.35 },
+  heroRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  heroBox: { flex: 1, borderRadius: 18, padding: 12, gap: 2 },
+  heroLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  actions: { flexDirection: 'row', gap: 10 },
+  section: { gap: 8 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  card: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  cardPad: { padding: 16, gap: 14 },
+  divider: { marginLeft: 68 },
+  more: { alignSelf: 'center' },
+  catRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  catTop: { flexDirection: 'row', gap: 8 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 4 },
+  bar: { height: 8, borderRadius: 4 },
 });

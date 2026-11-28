@@ -124,8 +124,8 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 - Importar lançamentos de um **CSV** (modelo fornecido pelo app), com pré-visualização antes de confirmar.
 
 ### 9. Aparência
-- Tema claro e escuro (segue o sistema, com opção manual nas configurações).
-- Paleta: primária verde-esmeralda `#0E9F6E`, receitas verde `#16A34A`, despesas vermelho `#DC2626`, alerta âmbar `#F59E0B`. Fundo escuro `#0F1514`, claro `#F7FAF9`.
+- Tema claro e escuro: segue o sistema, ou Claro/Escuro escolhido em Ajustes › Aparência (guardado no aparelho).
+- Paleta (`mobile/src/theme/index.ts`): primária índigo `#4F46E5` (escuro: `#A5B4FC`) com violeta `#7C3AED` de apoio; receitas verde-esmeralda `#059669` (escuro `#34D399`), despesas rosa-coral `#E11D48` (escuro `#FB7185`), alerta âmbar `#D97706`. Fundo claro `#F4F5FB`, escuro `#0B0C18`. Cartão de saldo em índigo com detalhes em violeta.
 - Valores formatados `R$ 1.234,56`; datas `dd/mm/aaaa`.
 
 ## Modelo de dados (MySQL)
@@ -194,7 +194,7 @@ Rotas protegidas exigem `Authorization: Bearer <access token>`. CRUD é feito no
 1. **Base** — monorepo com gateway, auth e finance respondendo `/health`, MySQL e RabbitMQ no docker compose, app Expo com tema claro/escuro e navegação.
 2. **Autenticação** — serviço auth (cadastro, login, refresh, logout, excluir conta, eventos), validação de JWT no gateway e no finance; telas de login/cadastro; Google Sign-In.
 3. **Banco local e sincronização** — SQLite, migrations locais, push/pull, indicador de sincronização.
-4. **Categorias, receitas e gastos** — CRUD, recorrência mensal, parcelamento.
+4. **Categorias, receitas e gastos** — CRUD de categorias (arquivar quando em uso), receitas avulsas e mensais, gastos à vista, parcelados ("só esta" ou "esta e as próximas") e fixos gerados ao abrir o mês (id UUID v5 de regra + mês; gerado com data de alteração antiga para qualquer edição real vencer), lista do mês, tela inicial com saldo previsto, pendências e gastos por categoria.
 5. **Painel do mês e relatórios** — resumo, gráficos, saldo previsto.
 6. **Orçamentos e metas** — limites, alertas, metas e aportes.
 7. **Exportar/importar** — CSV e PDF.
