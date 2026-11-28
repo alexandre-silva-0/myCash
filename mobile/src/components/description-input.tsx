@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Divider, HelperText, Text, TextInput, TouchableRipple } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Chip, Divider, HelperText, Text, TextInput, TouchableRipple } from 'react-native-paper';
 
-import { descriptionSuggestions, type Suggestion } from '@/domain/reports';
+import { descriptionSuggestions, frequentDescriptions, type Suggestion } from '@/domain/reports';
+import { useLiveQuery } from '@/db/use-live-query';
 import type { Category, EntryType } from '@/domain/types';
 import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
@@ -10,8 +11,9 @@ import { useAppTheme } from '@/theme/use-app-theme';
 import { CategoryIcon } from './category-icon';
 
 /**
- * Descrição com sugestões do histórico: ao digitar "mer", oferece "Mercado"
- * já com a última categoria e o último valor usados.
+ * Descrição com sugestões do histórico. Com o campo vazio, mostra as descrições mais
+ * usadas como atalhos; ao digitar "m", oferece "Mercado". Escolher uma sugestão
+ * preenche também a última categoria e o último valor usados.
  */
 export function DescriptionInput({
   type,
@@ -49,6 +51,12 @@ export function DescriptionInput({
     };
   }, [type, value]);
 
+  const { data: frequent = [] } = useLiveQuery(() => frequentDescriptions(type), [type], ['transactions']);
+  const pick = (it: Suggestion) => {
+    setPicked(it.description);
+    onPick(it);
+  };
+
   const visible =
     focused &&
     picked !== value &&
@@ -74,6 +82,30 @@ export function DescriptionInput({
         autoCapitalize="sentences"
       />
       {error ? <HelperText type="error">{error}</HelperText> : null}
+      {!value.trim() && frequent.length > 0 && (
+        <View style={styles.quick}>
+          <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {s.suggestions.usedBefore}
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <View style={styles.chips}>
+              {frequent.map((it) => {
+                const cat = it.categoryId ? categories.get(it.categoryId) : undefined;
+                return (
+                  <Chip
+                    key={it.description}
+                    compact
+                    icon={cat?.icon ?? 'history'}
+                    onPress={() => pick(it)}
+                    accessibilityLabel={s.suggestions.useA11y(it.description, cat?.name ?? null, f.money(it.amountCents))}>
+                    {it.description}
+                  </Chip>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      )}
       {visible && (
         <View style={[styles.list, { backgroundColor: theme.colors.elevation.level2, borderColor: theme.colors.outlineVariant }]}>
           <Text variant="labelSmall" style={[styles.hint, { color: theme.colors.onSurfaceVariant }]}>
@@ -85,10 +117,7 @@ export function DescriptionInput({
               <View key={it.description}>
                 {i > 0 && <Divider />}
                 <TouchableRipple
-                  onPress={() => {
-                    setPicked(it.description);
-                    onPick(it);
-                  }}
+                  onPress={() => pick(it)}
                   accessibilityRole="button"
                   accessibilityLabel={s.suggestions.useA11y(it.description, cat?.name ?? null, f.money(it.amountCents))}>
                   <View style={styles.row}>
@@ -117,6 +146,8 @@ export function DescriptionInput({
 
 const styles = StyleSheet.create({
   list: { marginTop: 4, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  quick: { marginTop: 8, gap: 6 },
+  chips: { flexDirection: 'row', gap: 6 },
   hint: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
   flex: { flex: 1 },

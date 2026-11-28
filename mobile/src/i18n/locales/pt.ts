@@ -7,7 +7,6 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const pt = {
   languageName: 'Português',
-  datePlaceholder: 'dd/mm/aaaa',
 
   common: {
     save: 'Salvar',
@@ -30,6 +29,7 @@ export const pt = {
     today: 'Hoje',
     yesterday: 'Ontem',
     invalidDate: 'Data inválida',
+    pickDate: 'Escolher data',
     previousMonth: 'Mês anterior',
     nextMonth: 'Próximo mês',
     backToCurrentMonth: 'voltar para o mês atual',

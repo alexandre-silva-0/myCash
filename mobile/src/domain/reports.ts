@@ -101,9 +101,31 @@ export interface Suggestion {
  * Descrições usadas antes (para completar ao digitar), com a categoria e o valor
  * mais recentes. As mais frequentes primeiro.
  */
+/**
+ * Descrições mais usadas (últimos 6 meses, sem os lançamentos gerados por fixos),
+ * para oferecer antes de digitar. A mais recente de cada uma define categoria e valor.
+ */
+export async function frequentDescriptions(type: EntryType, limit = 8): Promise<Suggestion[]> {
+  const rows = await getDb().getAllAsync<{ description: string; categoryId: string | null; amountCents: number }>(
+    `SELECT description, categoryId, amountCents FROM transactions
+     WHERE deletedAt IS NULL AND type = ? AND recurringId IS NULL AND date >= date('now', '-180 days')
+     ORDER BY date DESC, updatedAt DESC LIMIT 500`,
+    type,
+  );
+  const groups = new Map<string, Suggestion>();
+  for (const r of rows) {
+    const key = r.description.trim().toLocaleLowerCase();
+    const g = groups.get(key);
+    if (g) g.uses++;
+    else groups.set(key, { ...r, uses: 1 });
+  }
+  // Mais usadas primeiro; empate fica com a mais recente (ordem de inserção).
+  return [...groups.values()].sort((a, b) => b.uses - a.uses).slice(0, limit);
+}
+
 export async function descriptionSuggestions(type: EntryType, text: string, limit = 5): Promise<Suggestion[]> {
   const q = text.trim();
-  if (q.length < 2) return [];
+  if (q.length < 1) return [];
   // "!" escapa os curingas do LIKE (% e _) digitados pelo usuário.
   const pattern = `%${q.replace(/[!%_]/g, (c) => '!' + c)}%`;
   const rows = await getDb().getAllAsync<{ description: string; categoryId: string | null; amountCents: number }>(

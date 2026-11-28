@@ -32,8 +32,6 @@ const utcDate = (iso: string) => {
   return new Date(Date.UTC(y!, m! - 1, d ?? 1, 12));
 };
 
-export type DateOrder = 'dmy' | 'mdy';
-
 /**
  * Formato de moeda com o símbolo curto ("¥", "$", "R$") em vez do código ("JPY", "US$").
  * Se o motor de Intl do aparelho não aceitar `narrowSymbol`, usa o símbolo padrão.
@@ -66,8 +64,17 @@ export function makeFormatters(lang: LanguageCode, currency: string, s: Dict) {
     timeZone: 'UTC',
   });
   const numericDate = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+  const fullDate = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const weekdayNarrow = new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' });
+  // Semana começa no domingo (Brasil, EUA) ou na segunda (Espanha).
+  const weekStart = lang === 'es' ? 1 : 0;
   const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
-  const dateOrder: DateOrder = lang === 'en' ? 'mdy' : 'dmy';
 
   return {
     locale,
@@ -76,7 +83,6 @@ export function makeFormatters(lang: LanguageCode, currency: string, s: Dict) {
     digits,
     /** Símbolo da moeda: "R$", "$", "€", "¥"... */
     symbol,
-    dateOrder,
 
     /** Valor em centavos -> "R$ 1.234,56" / "$1,234.56". */
     money: (cents: number) => money.format(cents / 100),
@@ -113,6 +119,20 @@ export function makeFormatters(lang: LanguageCode, currency: string, s: Dict) {
     /** "28/11/2026" / "11/28/2026". */
     date: (iso: string) => numericDate.format(utcDate(iso)),
 
+    /** "Sáb, 28 de novembro de 2026" / "Sat, November 28, 2026". */
+    fullDate: (iso: string) => capitalize(noDots(fullDate.format(utcDate(iso))), locale),
+
+    /** 0 = domingo, 1 = segunda (primeira coluna do calendário). */
+    weekStart,
+
+    /** Iniciais dos dias da semana na ordem do calendário: ["D","S","T",...]. */
+    weekdayInitials(): string[] {
+      // 2026-01-04 foi um domingo.
+      return Array.from({ length: 7 }, (_, i) =>
+        weekdayNarrow.format(utcDate(`2026-01-${pad(4 + ((i + weekStart) % 7))}`)).toLocaleUpperCase(locale),
+      );
+    },
+
     time: (d: Date) => time.format(d),
 
     /** Minutos -> "12h30" / "12h 30m". */
@@ -141,28 +161,4 @@ export function parseHours(text: string): number | null {
   m = /^(\d{1,4})[.,](\d{1,2})h?$/.exec(t);
   if (m) return Math.round(Number(`${m[1]}.${m[2]}`) * 60);
   return null;
-}
-
-/** Texto de data digitado (dd/mm/aaaa ou mm/dd/aaaa) -> "AAAA-MM-DD" (ou null). */
-export function parseDate(text: string, order: DateOrder): string | null {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
-  if (!m) return null;
-  const [d, mo] = order === 'dmy' ? [Number(m[1]), Number(m[2])] : [Number(m[2]), Number(m[1])];
-  const y = Number(m[3]);
-  const days = new Date(y, mo, 0).getDate();
-  if (mo < 1 || mo > 12 || d < 1 || d > days) return null;
-  return `${y}-${pad(mo)}-${pad(d)}`;
-}
-
-export function toDateText(iso: string, order: DateOrder): string {
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  return order === 'dmy' ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
-}
-
-/** Máscara enquanto digita: "28112026" -> "28/11/2026". */
-export function maskDate(text: string): string {
-  const digits = text.replace(/\D/g, '').slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }

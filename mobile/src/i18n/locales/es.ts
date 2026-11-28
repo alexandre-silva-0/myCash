@@ -4,7 +4,6 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const es: Dict = {
   languageName: 'Español',
-  datePlaceholder: 'dd/mm/aaaa',
 
   common: {
     save: 'Guardar',
@@ -27,6 +26,7 @@ export const es: Dict = {
     today: 'Hoy',
     yesterday: 'Ayer',
     invalidDate: 'Fecha no válida',
+    pickDate: 'Elegir fecha',
     previousMonth: 'Mes anterior',
     nextMonth: 'Mes siguiente',
     backToCurrentMonth: 'volver al mes actual',
