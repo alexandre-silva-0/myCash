@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Divider, Text, TouchableRipple } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
+import { AndroidAppBanner } from '@/components/android-app';
 import { CategoryIcon } from '@/components/category-icon';
 import { EmptyState } from '@/components/empty-state';
 import { TransactionItem } from '@/components/transaction-item';
@@ -17,7 +18,18 @@ import { useSyncState } from '@/sync/sync-manager';
 import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth } from '@/utils/dates';
+import { isAndroidBrowser, useAndroidApk } from '@/utils/android-app';
 import { formatMoney, formatMonth } from '@/utils/format';
+
+const BANNER_KEY = 'mycash.apkBannerDismissed';
+
+function bannerDismissed(): boolean {
+  try {
+    return localStorage.getItem(BANNER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -29,6 +41,8 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const month = currentMonth();
   const sync = useSyncState();
+  const apk = useAndroidApk();
+  const [hideBanner, setHideBanner] = useState(() => !isAndroidBrowser() || bannerDismissed());
 
   useEffect(() => {
     void ensureRecurringForMonth(month);
@@ -60,6 +74,19 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {apk && !hideBanner && (
+        <AndroidAppBanner
+          info={apk}
+          onDismiss={() => {
+            setHideBanner(true);
+            try {
+              localStorage.setItem(BANNER_KEY, '1');
+            } catch {
+              // sem armazenamento: o aviso volta no próximo acesso
+            }
+          }}
+        />
+      )}
       <View>
         <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
           {greeting()},

@@ -9,3 +9,5 @@ Thumbs.db
 keys/
 backups/
 .idea/
+deploy/downloads/*
+!deploy/downloads/.gitkeep

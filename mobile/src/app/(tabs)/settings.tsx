@@ -5,8 +5,10 @@ import { Avatar, Button, Card, Dialog, HelperText, List, Portal, SegmentedButton
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
+import { AndroidAppPanel } from '@/components/android-app';
 import { syncNow, useSyncState, type SyncState } from '@/sync/sync-manager';
 import { useThemePreference, type ThemePreference } from '@/theme/theme-preference';
+import { useAndroidApk } from '@/utils/android-app';
 
 function initials(name: string) {
   return name
@@ -33,6 +35,7 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useThemePreference();
   const { user, signOut, deleteAccount } = useAuth();
   const sync = useSyncState();
+  const apk = useAndroidApk();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -107,6 +110,15 @@ export default function SettingsScreen() {
           />
         </View>
       </List.Section>
+
+      {apk && (
+        <List.Section>
+          <List.Subheader>App para Android</List.Subheader>
+          <View style={[group, styles.panel]}>
+            <AndroidAppPanel info={apk} />
+          </View>
+        </List.Section>
+      )}
 
       <List.Section>
         <List.Subheader>Sincronização</List.Subheader>
@@ -219,4 +231,5 @@ const styles = StyleSheet.create({
   indent: { marginHorizontal: 16 },
   group: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   groupPad: { paddingBottom: 16 },
+  panel: { padding: 16 },
 });

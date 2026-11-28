@@ -148,6 +148,9 @@ services:
       # (http://localhost:3333 se o cloudflared roda no servidor; http://web:80 se for o
       # container cloudflared deste compose). GATEWAY_BIND=127.0.0.1 = só no próprio servidor.
       - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-3333}:80"
+    volumes:
+      # APK do app Android, oferecido no site em /downloads/mycash.apk (ver update-apk.sh).
+      - ./downloads:/usr/share/nginx/html/downloads:ro
     depends_on:
       gateway: { condition: service_healthy }
     healthcheck:

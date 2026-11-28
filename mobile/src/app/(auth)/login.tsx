@@ -5,8 +5,10 @@ import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
+import { AndroidAppDialog } from '@/components/android-app';
 import { AuthFormLayout } from '@/components/auth-form-layout';
 import { PasswordInput } from '@/components/password-input';
+import { useAndroidApk } from '@/utils/android-app';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -14,6 +16,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const apk = useAndroidApk();
+  const [showApk, setShowApk] = useState(false);
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !loading;
 
@@ -65,11 +69,20 @@ export default function LoginScreen() {
           </Button>
         </Link>
       </View>
+      {apk && (
+        <>
+          <Button mode="text" icon="android" onPress={() => setShowApk(true)} style={styles.apk}>
+            Baixar o app para Android
+          </Button>
+          <AndroidAppDialog info={apk} visible={showApk} onDismiss={() => setShowApk(false)} />
+        </>
+      )}
     </AuthFormLayout>
   );
 }
 
 const styles = StyleSheet.create({
   button: { paddingVertical: 6 },
+  apk: { alignSelf: 'center', marginTop: 16 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 8 },
 });

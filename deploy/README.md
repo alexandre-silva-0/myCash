@@ -129,6 +129,18 @@ A versão web guarda os dados no navegador (banco local, funciona offline) e por
 - Para aceitar acesso **só** pelo túnel, use `GATEWAY_BIND=127.0.0.1` no `.env`. A porta 3333 deixa de responder na rede local (com o `cloudflared` instalado no próprio servidor, `localhost:3333` continua funcionando).
 - Para desligar o túnel: `COMPOSE_PROFILES=` no `.env`, depois `docker compose up -d --remove-orphans`.
 
+## App Android no site
+
+O site oferece o APK do app em `/downloads/mycash.apk`: no celular Android aparece um botão para baixar (aviso no Início, Ajustes e tela de login); no computador, um QR code para abrir no celular. Sem o arquivo, a opção fica escondida.
+
+O APK fica em `deploy/downloads/mycash.apk` (fora do Git, montado no container `web`). Para colocar ou atualizar, gere um APK com o perfil `preview` do EAS (ver `docs/PLAY-STORE.md`) e passe o link dele:
+
+```bash
+sh update-apk.sh https://expo.dev/artifacts/eas/XXXX.apk
+```
+
+Não precisa reiniciar nada. Na primeira vez depois de atualizar este repositório, rode `docker compose up -d --build` para o container `web` montar a pasta.
+
 ## Backups
 
 O serviço `backup` gera `deploy/backups/mycash_auth_<data>.sql.gz` e `mycash_finance_<data>.sql.gz` uma vez por dia, mantendo `BACKUP_KEEP_DAYS` dias. Para restaurar:
