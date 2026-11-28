@@ -18,6 +18,7 @@ import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth, dayLabel, todayIso } from '@/utils/dates';
 import { formatMoney } from '@/utils/format';
+import { useLayout } from '@/utils/layout';
 
 type Filter = 'all' | 'income' | 'expense' | 'pending';
 
@@ -26,6 +27,7 @@ export default function TransactionsScreen() {
   const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(currentMonth());
   const [filter, setFilter] = useState<Filter>('all');
+  const { wide } = useLayout();
   const sync = useSyncState();
 
   // Gera os fixos do mês aberto (e de novo quando a sincronização traz regras novas).
@@ -65,7 +67,7 @@ export default function TransactionsScreen() {
         sections={sections}
         keyExtractor={(t) => t.id}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={[styles.content, { paddingBottom: 96 + insets.bottom }]}
+        contentContainerStyle={[styles.content, wide ? styles.contentWide : { paddingBottom: 96 + insets.bottom }]}
         ListHeaderComponent={
           <View style={styles.header}>
             <MonthSwitcher month={month} onChange={setMonth} />
@@ -124,13 +126,16 @@ export default function TransactionsScreen() {
           </EmptyState>
         }
       />
-      <FAB
-        icon="plus"
-        color={theme.colors.onPrimary}
-        style={[styles.fab, { bottom: 16 + insets.bottom, backgroundColor: theme.colors.primary }]}
-        onPress={newEntry}
-        accessibilityLabel="Novo lançamento"
-      />
+      {/* No menu lateral já existe o botão "Novo lançamento". */}
+      {!wide && (
+        <FAB
+          icon="plus"
+          color={theme.colors.onPrimary}
+          style={[styles.fab, { bottom: 16 + insets.bottom, backgroundColor: theme.colors.primary }]}
+          onPress={newEntry}
+          accessibilityLabel="Novo lançamento"
+        />
+      )}
     </View>
   );
 }
@@ -165,6 +170,7 @@ function SummaryBox({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: 16, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  contentWide: { maxWidth: 880, padding: 28, paddingBottom: 40 },
   header: { gap: 12, marginBottom: 4 },
   summary: { flexDirection: 'row', gap: 8 },
   box: { flex: 1, borderRadius: 16, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },

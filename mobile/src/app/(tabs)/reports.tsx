@@ -19,6 +19,7 @@ import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { addMonths, currentMonth, monthShortLabel } from '@/utils/dates';
 import { formatMoney, formatMonth } from '@/utils/format';
+import { useLayout } from '@/utils/layout';
 
 const MAX_PARTS = 6;
 
@@ -27,6 +28,7 @@ export default function ReportsScreen() {
   const sync = useSyncState();
   const [month, setMonth] = useState(currentMonth());
   const [catType, setCatType] = useState<EntryType>('expense');
+  const { twoColumns } = useLayout();
   const [selHistory, setSelHistory] = useState<string | null>(null);
   const [selFuture, setSelFuture] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export default function ReportsScreen() {
   const futSel = future.find((f) => f.month === selFuture) ?? future[0];
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={[styles.container, twoColumns && styles.containerWide]}>
       <MonthSwitcher month={month} onChange={setMonth} />
 
       {/* Resumo do mês */}
@@ -111,157 +113,163 @@ export default function ReportsScreen() {
         </Text>
       </View>
 
-      {/* Por categoria */}
-      <View style={card}>
-        <View style={styles.cardHeader}>
-          <Text variant="titleMedium" style={styles.bold}>
-            Por categoria
-          </Text>
-        </View>
-        <SegmentedButtons
-          value={catType}
-          onValueChange={(v) => setCatType(v as EntryType)}
-          density="small"
-          buttons={[
-            { value: 'expense', label: 'Despesas' },
-            { value: 'income', label: 'Receitas' },
-          ]}
-        />
-        {cats.length === 0 ? (
-          <EmptyState icon="chart-donut" title="Sem lançamentos" description={`Nada lançado em ${formatMonth(month)}.`} />
-        ) : (
-          <>
-            <SegmentedBar parts={parts} />
-            <View style={styles.rows}>
-              {cats.map((x) => {
-                const cat = x.categoryId ? byId.get(x.categoryId) : undefined;
-                const pct = catTotal > 0 ? x.total / catTotal : 0;
-                return (
-                  <View key={x.categoryId ?? 'none'} style={styles.catRow}>
-                    <CategoryIcon icon={cat?.icon} color={cat?.color} size={34} />
-                    <View style={styles.flex}>
-                      <View style={styles.catTop}>
-                        <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
-                          {cat?.name ?? 'Sem categoria'}
-                        </Text>
-                        <Text variant="bodyMedium" style={styles.bold}>
-                          {formatMoney(x.total)}
-                        </Text>
-                      </View>
-                      <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <View
-                          style={[
-                            styles.meter,
-                            { width: `${Math.max(2, pct * 100)}%`, backgroundColor: cat?.color ?? theme.colors.outline },
-                          ]}
-                        />
-                      </View>
-                      <Text variant="labelSmall" style={muted}>
-                        {Math.round(pct * 100)}% · {x.count} {x.count === 1 ? 'lançamento' : 'lançamentos'}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
+      {/* Computador: categorias à esquerda, gráficos à direita */}
+      <View style={twoColumns ? styles.columns : styles.stack}>
+        <View style={twoColumns ? styles.col : styles.stack}>
+          {/* Por categoria */}
+          <View style={card}>
+            <View style={styles.cardHeader}>
+              <Text variant="titleMedium" style={styles.bold}>
+                Por categoria
+              </Text>
             </View>
-          </>
-        )}
-      </View>
-
-      {/* Evolução */}
-      <View style={card}>
-        <View style={styles.cardHeader}>
-          <Text variant="titleMedium" style={styles.bold}>
-            Últimos 12 meses
-          </Text>
-          <Legend
-            series={[
-              { label: 'Receitas', color: c.income },
-              { label: 'Despesas', color: c.expense },
-            ]}
-          />
-        </View>
-        <ColumnChart
-          mode="grouped"
-          series={[
-            { label: 'Receitas', color: c.income },
-            { label: 'Despesas', color: c.expense },
-          ]}
-          columns={history.map((h) => ({ key: h.month, label: monthShortLabel(h.month), values: [h.income, h.expense] }))}
-          selected={histSel?.month ?? null}
-          onSelect={setSelHistory}
-        />
-        {histSel && (
-          <View style={[styles.detail, { backgroundColor: theme.colors.surfaceVariant }]}>
-            <Text variant="labelLarge" style={styles.bold}>
-              {formatMonth(histSel.month)}
-            </Text>
-            <View style={styles.detailRow}>
-              <DetailValue label="Receitas" value={histSel.income} color={c.income} />
-              <DetailValue label="Despesas" value={histSel.expense} color={c.expense} />
-              <DetailValue label="Saldo" value={histSel.income - histSel.expense} />
-            </View>
-          </View>
-        )}
-      </View>
-
-      {/* Comprometido */}
-      <View style={card}>
-        <View style={styles.cardHeader}>
-          <View style={styles.flex}>
-            <Text variant="titleMedium" style={styles.bold}>
-              Já comprometido
-            </Text>
-            <Text variant="bodySmall" style={muted}>
-              Gastos fixos e parcelas dos próximos 6 meses
-            </Text>
-          </View>
-          <Legend
-            series={[
-              { label: 'Fixos', color: c.fixed },
-              { label: 'Parcelas', color: c.installments },
-            ]}
-          />
-        </View>
-        {future.every((f) => f.fixed + f.installments === 0) ? (
-          <EmptyState
-            icon="calendar-check-outline"
-            title="Nada comprometido"
-            description="Gastos fixos e compras parceladas aparecem aqui.">
-            <Text variant="labelLarge" style={{ color: theme.colors.primary }} onPress={() => router.push('/recurring')}>
-              Cadastrar gastos fixos
-            </Text>
-          </EmptyState>
-        ) : (
-          <>
-            <ColumnChart
-              mode="stacked"
-              series={[
-                { label: 'Fixos', color: c.fixed },
-                { label: 'Parcelas', color: c.installments },
+            <SegmentedButtons
+              value={catType}
+              onValueChange={(v) => setCatType(v as EntryType)}
+              density="small"
+              buttons={[
+                { value: 'expense', label: 'Despesas' },
+                { value: 'income', label: 'Receitas' },
               ]}
-              columns={future.map((f) => ({ key: f.month, label: monthShortLabel(f.month), values: [f.fixed, f.installments] }))}
-              selected={futSel?.month ?? null}
-              onSelect={setSelFuture}
-              height={120}
             />
-            {futSel && (
+            {cats.length === 0 ? (
+              <EmptyState icon="chart-donut" title="Sem lançamentos" description={`Nada lançado em ${formatMonth(month)}.`} />
+            ) : (
+              <>
+                <SegmentedBar parts={parts} />
+                <View style={styles.rows}>
+                  {cats.map((x) => {
+                    const cat = x.categoryId ? byId.get(x.categoryId) : undefined;
+                    const pct = catTotal > 0 ? x.total / catTotal : 0;
+                    return (
+                      <View key={x.categoryId ?? 'none'} style={styles.catRow}>
+                        <CategoryIcon icon={cat?.icon} color={cat?.color} size={34} />
+                        <View style={styles.flex}>
+                          <View style={styles.catTop}>
+                            <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
+                              {cat?.name ?? 'Sem categoria'}
+                            </Text>
+                            <Text variant="bodyMedium" style={styles.bold}>
+                              {formatMoney(x.total)}
+                            </Text>
+                          </View>
+                          <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
+                            <View
+                              style={[
+                                styles.meter,
+                                { width: `${Math.max(2, pct * 100)}%`, backgroundColor: cat?.color ?? theme.colors.outline },
+                              ]}
+                            />
+                          </View>
+                          <Text variant="labelSmall" style={muted}>
+                            {Math.round(pct * 100)}% · {x.count} {x.count === 1 ? 'lançamento' : 'lançamentos'}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+        <View style={twoColumns ? styles.col : styles.stack}>
+          {/* Evolução */}
+          <View style={card}>
+            <View style={styles.cardHeader}>
+              <Text variant="titleMedium" style={styles.bold}>
+                Últimos 12 meses
+              </Text>
+              <Legend
+                series={[
+                  { label: 'Receitas', color: c.income },
+                  { label: 'Despesas', color: c.expense },
+                ]}
+              />
+            </View>
+            <ColumnChart
+              mode="grouped"
+              series={[
+                { label: 'Receitas', color: c.income },
+                { label: 'Despesas', color: c.expense },
+              ]}
+              columns={history.map((h) => ({ key: h.month, label: monthShortLabel(h.month), values: [h.income, h.expense] }))}
+              selected={histSel?.month ?? null}
+              onSelect={setSelHistory}
+            />
+            {histSel && (
               <View style={[styles.detail, { backgroundColor: theme.colors.surfaceVariant }]}>
                 <Text variant="labelLarge" style={styles.bold}>
-                  {formatMonth(futSel.month)}
+                  {formatMonth(histSel.month)}
                 </Text>
                 <View style={styles.detailRow}>
-                  <DetailValue label="Fixos" value={futSel.fixed} color={c.fixed} />
-                  <DetailValue label="Parcelas" value={futSel.installments} color={c.installments} />
-                  <DetailValue label="Sobra prevista" value={futSel.income - futSel.fixed - futSel.installments} />
+                  <DetailValue label="Receitas" value={histSel.income} color={c.income} />
+                  <DetailValue label="Despesas" value={histSel.expense} color={c.expense} />
+                  <DetailValue label="Saldo" value={histSel.income - histSel.expense} />
                 </View>
-                <Text variant="labelSmall" style={muted}>
-                  Sobra = receitas mensais ({formatMoney(futSel.income)}) − fixos − parcelas, antes dos gastos variáveis.
-                </Text>
               </View>
             )}
-          </>
-        )}
+          </View>
+
+          {/* Comprometido */}
+          <View style={card}>
+            <View style={styles.cardHeader}>
+              <View style={styles.flex}>
+                <Text variant="titleMedium" style={styles.bold}>
+                  Já comprometido
+                </Text>
+                <Text variant="bodySmall" style={muted}>
+                  Gastos fixos e parcelas dos próximos 6 meses
+                </Text>
+              </View>
+              <Legend
+                series={[
+                  { label: 'Fixos', color: c.fixed },
+                  { label: 'Parcelas', color: c.installments },
+                ]}
+              />
+            </View>
+            {future.every((f) => f.fixed + f.installments === 0) ? (
+              <EmptyState
+                icon="calendar-check-outline"
+                title="Nada comprometido"
+                description="Gastos fixos e compras parceladas aparecem aqui.">
+                <Text variant="labelLarge" style={{ color: theme.colors.primary }} onPress={() => router.push('/recurring')}>
+                  Cadastrar gastos fixos
+                </Text>
+              </EmptyState>
+            ) : (
+              <>
+                <ColumnChart
+                  mode="stacked"
+                  series={[
+                    { label: 'Fixos', color: c.fixed },
+                    { label: 'Parcelas', color: c.installments },
+                  ]}
+                  columns={future.map((f) => ({ key: f.month, label: monthShortLabel(f.month), values: [f.fixed, f.installments] }))}
+                  selected={futSel?.month ?? null}
+                  onSelect={setSelFuture}
+                  height={120}
+                />
+                {futSel && (
+                  <View style={[styles.detail, { backgroundColor: theme.colors.surfaceVariant }]}>
+                    <Text variant="labelLarge" style={styles.bold}>
+                      {formatMonth(futSel.month)}
+                    </Text>
+                    <View style={styles.detailRow}>
+                      <DetailValue label="Fixos" value={futSel.fixed} color={c.fixed} />
+                      <DetailValue label="Parcelas" value={futSel.installments} color={c.installments} />
+                      <DetailValue label="Sobra prevista" value={futSel.income - futSel.fixed - futSel.installments} />
+                    </View>
+                    <Text variant="labelSmall" style={muted}>
+                      Sobra = receitas mensais ({formatMoney(futSel.income)}) − fixos − parcelas, antes dos gastos variáveis.
+                    </Text>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        </View>
       </View>
     </ScrollView>
   );
@@ -286,6 +294,10 @@ function DetailValue({ label, value, color }: { label: string; value: number; co
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 32, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  containerWide: { maxWidth: 1200, padding: 28, gap: 18 },
+  stack: { gap: 14 },
+  columns: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  col: { flex: 1, gap: 18, minWidth: 0 },
   flex: { flex: 1 },
   bold: { fontWeight: '700' },
   kpis: { flexDirection: 'row', gap: 10 },
