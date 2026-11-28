@@ -126,11 +126,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-0}
     volumes:
       - ./keys/jwt-public.pem:/app/keys/jwt-public.pem:ro
-    ports:
-      # Único ponto de entrada da API na rede local. De fora de casa, o acesso é pelo
-      # Cloudflare Tunnel (serviço cloudflared), que fala com o gateway pela rede interna.
-      # GATEWAY_BIND=127.0.0.1 deixa a porta só no próprio servidor (acesso só pelo túnel).
-      - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-3333}:3333"
+    # Sem porta publicada: o acesso de fora passa pelo serviço web (nginx), que repassa a API.
     depends_on:
       auth: { condition: service_healthy }
       finance: { condition: service_healthy }
@@ -141,12 +137,17 @@ services:
       retries: 5
       start_period: 10s
 
-  # Site: versão web do app + API (/auth, /finance, /health repassados ao gateway),
-  # tudo no mesmo endereço. É para ele que o Cloudflare Tunnel aponta (http://web:80).
+  # Ponto de entrada do MyCash: versão web do app + API (/auth, /finance e /health
+  # repassados ao gateway), tudo no mesmo endereço e na mesma porta.
   web:
     build: { context: ../mobile }
     image: mycash-web
     restart: unless-stopped
+    ports:
+      # Porta do MyCash no servidor (site + API). O Cloudflare Tunnel aponta para cá
+      # (http://localhost:3333 se o cloudflared roda no servidor; http://web:80 se for o
+      # container cloudflared deste compose). GATEWAY_BIND=127.0.0.1 = só no próprio servidor.
+      - "${GATEWAY_BIND:-0.0.0.0}:${GATEWAY_PORT:-3333}:80"
     depends_on:
       gateway: { condition: service_healthy }
     healthcheck:

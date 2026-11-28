@@ -23,7 +23,7 @@ chmod 644 keys/*.pem   # o container roda como usuário "node" e precisa ler
 # 3. Subir
 docker compose up -d --build
 docker compose ps                     # todos devem ficar "healthy"
-curl http://localhost:3333/health     # estado de cada serviço
+curl http://localhost:3333/health     # estado de cada serviço (no navegador, http://localhost:3333 abre o app)
 ```
 
 A cada `up`, o serviço `db-init` cria os schemas e os usuários `auth_svc`/`finance_svc` e sincroniza as senhas deles com o `.env` (ele roda e termina: aparece como "exited (0)" no `docker compose ps`). As tabelas são criadas automaticamente (migrations) quando auth e finance iniciam.
@@ -51,7 +51,7 @@ docker compose up -d --build
 
 ## Portas usadas no servidor
 
-Por padrão, só o gateway publica porta no servidor (`GATEWAY_PORT`, 3333). MySQL e RabbitMQ ficam apenas na rede interna do Docker, então não conflitam com outros bancos ou RabbitMQs que já rodem na máquina.
+Por padrão, só o container `web` publica porta no servidor (`GATEWAY_PORT`, 3333): ele entrega o site e repassa a API (`/auth`, `/finance`, `/health`) ao gateway, que fica só na rede interna. MySQL e RabbitMQ ficam apenas na rede interna do Docker, então não conflitam com outros bancos ou RabbitMQs que já rodem na máquina.
 
 Se a 3333 já estiver em uso, troque `GATEWAY_PORT` no `.env`. Para ver quem ocupa uma porta:
 
@@ -69,7 +69,6 @@ docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
 ```
 
 - Portas e endereços vêm do `.env` (`MYSQL_PORT`, `RABBITMQ_PORT`, `RABBITMQ_ADMIN_PORT`, `MYSQL_BIND`, `RABBITMQ_BIND`). Troque as portas se já estiverem em uso.
-- O arquivo também publica o site em `http://localhost:8080` no próprio servidor (`WEB_PORT`), útil para testar sem o túnel.
 - Para acessar do Ghost: `MYSQL_BIND=0.0.0.0` e `RABBITMQ_BIND=0.0.0.0`. No Ghost, em `services/auth/.env` e `services/finance/.env`, aponte `DB_HOST` e o host do `RABBITMQ_URL` para o IP do servidor e use as senhas do `.env` do servidor.
 - Não deixe essas portas abertas para a internet: só na rede local.
 
@@ -90,11 +89,13 @@ Requisito: o domínio precisa estar na sua conta Cloudflare (DNS gerenciado por 
    - Subdomain: `mycash`
    - Domain: o seu domínio
    - Service: tipo `HTTP`, URL `web:80`
-
-   Use `web:80`, e não `localhost`: o `cloudflared` roda num container e chega no site pela rede interna do Docker. Se o túnel já existia apontando para `gateway:3333`, edite a rota e troque para `web:80`; o app Android continua funcionando com o mesmo endereço.
 5. Salve. A Cloudflare cria sozinha o registro DNS `mycash.<seu-domínio>`.
 
-### 2. Ativar no servidor
+> **Já tem um `cloudflared` rodando no servidor** (instalado no sistema ou em outro container, servindo outros sites do domínio)? Não precisa criar outro túnel nem usar o container deste compose. Adicione a rota `mycash` no túnel que já existe com Service `HTTP` e URL `localhost:3333` (a porta publicada pelo container `web`; se esse `cloudflared` estiver num container fora da rede do host, use o IP do servidor na rede local, ex.: `192.168.1.10:3333`). Pule a etapa 2, mas defina `TRUST_PROXY=1` no `.env`.
+>
+> `web:80` só funciona com o `cloudflared` deste compose, que está na mesma rede Docker. Com outro `cloudflared`, `web:80` dá **502 Bad Gateway**.
+
+### 2. Ativar no servidor (container cloudflared deste compose)
 
 No `deploy/.env`:
 
@@ -125,7 +126,7 @@ A versão web guarda os dados no navegador (banco local, funciona offline) e por
 
 - **Não proteja esse hostname com Cloudflare Access** e não ative **Bot Fight Mode** ou **Under Attack Mode** nele. O app chama a API direto, sem navegador, e não consegue passar por login nem por desafio. A proteção fica no próprio gateway (login com token e limite de requisições por IP).
 - `TRUST_PROXY=1` faz o gateway usar o IP real do cliente que a Cloudflare repassa. Sem isso, o limite de tentativas de login trataria todos os usuários como um só IP.
-- Para aceitar a API **só** pelo túnel, use `GATEWAY_BIND=127.0.0.1` no `.env`. A porta 3333 deixa de responder na rede local.
+- Para aceitar acesso **só** pelo túnel, use `GATEWAY_BIND=127.0.0.1` no `.env`. A porta 3333 deixa de responder na rede local (com o `cloudflared` instalado no próprio servidor, `localhost:3333` continua funcionando).
 - Para desligar o túnel: `COMPOSE_PROFILES=` no `.env`, depois `docker compose up -d --remove-orphans`.
 
 ## Backups
