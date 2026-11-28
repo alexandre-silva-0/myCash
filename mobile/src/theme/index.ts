@@ -20,6 +20,8 @@ export interface FinanceColors {
   heroAccent: string;
   onHero: string;
   onHeroMuted: string;
+  /** Cores dos gráficos (validadas para daltonismo: protan/deutan/tritan). */
+  chart: { income: string; expense: string; fixed: string; installments: string };
 }
 
 const lightFinance: FinanceColors = {
@@ -32,6 +34,7 @@ const lightFinance: FinanceColors = {
   heroAccent: '#7C3AED',
   onHero: '#FFFFFF',
   onHeroMuted: '#E0E7FF',
+  chart: { income: '#0D9488', expense: '#E11D48', fixed: '#6366F1', installments: '#EA580C' },
 };
 
 const darkFinance: FinanceColors = {
@@ -44,6 +47,7 @@ const darkFinance: FinanceColors = {
   heroAccent: '#6D28D9',
   onHero: '#FFFFFF',
   onHeroMuted: '#C7D2FE',
+  chart: { income: '#0D9488', expense: '#E11D48', fixed: '#6366F1', installments: '#EA580C' },
 };
 
 export type AppTheme = MD3Theme & { finance: FinanceColors };
@@ -155,12 +159,15 @@ export const CATEGORY_COLORS = [
   '#64748B', '#A16207',
 ];
 
-/** Ícones para categorias (MaterialCommunityIcons). */
-export const CATEGORY_ICONS = [
-  'home-outline', 'food', 'cart-outline', 'car-outline', 'bus', 'gas-station-outline',
-  'heart-pulse', 'pill', 'school-outline', 'book-open-variant', 'gamepad-variant-outline', 'movie-open-outline',
-  'airplane', 'beach', 'gift-outline', 'tshirt-crew-outline', 'paw', 'baby-face-outline',
-  'dumbbell', 'cellphone', 'wifi', 'lightning-bolt-outline', 'water-outline', 'television-classic',
-  'credit-card-outline', 'bank-outline', 'cash-multiple', 'briefcase-outline', 'laptop', 'chart-line',
-  'hand-coin-outline', 'piggy-bank-outline', 'tools', 'account-group-outline', 'dots-horizontal-circle-outline',
-] as const;
+/** Ícones para categorias (MaterialCommunityIcons), em grupos. */
+export const CATEGORY_ICON_GROUPS: { title: string; icons: string[] }[] = [
+  { title: 'Casa e contas', icons: ['home-outline', 'home-city-outline', 'key-outline', 'sofa-outline', 'washing-machine', 'lightning-bolt-outline', 'water-outline', 'wifi', 'phone-outline', 'television-classic', 'tools'] },
+  { title: 'Comida', icons: ['food', 'silverware-fork-knife', 'pizza', 'hamburger', 'coffee-outline', 'glass-mug-variant', 'cart-outline', 'basket-outline'] },
+  { title: 'Transporte', icons: ['car-outline', 'car-wrench', 'gas-station-outline', 'parking', 'bus', 'train', 'taxi', 'motorbike', 'bike', 'airplane'] },
+  { title: 'Saúde e cuidados', icons: ['heart-pulse', 'pill', 'medical-bag', 'hospital-box-outline', 'tooth-outline', 'glasses', 'spa-outline', 'lipstick', 'content-cut', 'dumbbell'] },
+  { title: 'Lazer e compras', icons: ['gamepad-variant-outline', 'movie-open-outline', 'music-note', 'ticket-outline', 'party-popper', 'beach', 'camera-outline', 'palette-outline', 'shopping-outline', 'store-outline', 'tshirt-crew-outline', 'gift-outline', 'gift', 'cake-variant-outline'] },
+  { title: 'Família e pets', icons: ['baby-face-outline', 'account-group-outline', 'paw', 'dog', 'cat', 'flower-outline', 'bed-outline', 'school-outline', 'book-open-variant', 'church-outline', 'hand-heart-outline'] },
+  { title: 'Dinheiro e trabalho', icons: ['briefcase-outline', 'laptop', 'cellphone', 'cash-multiple', 'cash-plus', 'cash-refund', 'hand-coin-outline', 'piggy-bank-outline', 'bank-outline', 'credit-card-outline', 'chart-line', 'trending-up', 'shield-check-outline', 'file-document-outline', 'receipt-text-outline', 'dots-horizontal-circle-outline'] },
+];
+
+export const CATEGORY_ICONS = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons);

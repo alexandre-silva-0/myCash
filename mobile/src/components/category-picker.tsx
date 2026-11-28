@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { HelperText, Text } from 'react-native-paper';
 
@@ -12,11 +13,14 @@ export function CategoryPicker({
   value,
   onChange,
   error,
+  onCreateNew,
 }: {
   categories: Category[];
   value: string | null;
   onChange: (id: string) => void;
   error?: string | null;
+  /** Mostra o botão "Nova" para criar uma categoria sem sair da tela. */
+  onCreateNew?: () => void;
 }) {
   const theme = useAppTheme();
   return (
@@ -48,6 +52,20 @@ export function CategoryPicker({
             </Pressable>
           );
         })}
+        {onCreateNew && (
+          <Pressable
+            onPress={onCreateNew}
+            accessibilityRole="button"
+            accessibilityLabel="Criar nova categoria"
+            style={[styles.item, styles.newItem, { borderColor: theme.colors.primary }]}>
+            <View style={[styles.newIcon, { backgroundColor: theme.colors.primaryContainer }]}>
+              <MaterialCommunityIcons name="plus" size={20} color={theme.colors.onPrimaryContainer} />
+            </View>
+            <Text variant="labelMedium" style={[styles.label, { color: theme.colors.primary }]}>
+              Nova
+            </Text>
+          </Pressable>
+        )}
       </View>
       {error ? <HelperText type="error">{error}</HelperText> : null}
     </View>
@@ -67,4 +85,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: { maxWidth: 84, textAlign: 'center' },
+  newItem: { borderStyle: 'dashed' },
+  newIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

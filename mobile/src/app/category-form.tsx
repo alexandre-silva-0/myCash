@@ -1,18 +1,17 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Dialog, HelperText, Portal, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 
 import { CategoryIcon } from '@/components/category-icon';
+import { CategoryStylePicker } from '@/components/category-style-picker';
 import { createCategory, removeCategory, updateCategory } from '@/domain/categories';
+import { suggestIcon } from '@/domain/category-suggest';
 import type { Category, EntryType } from '@/domain/types';
 import { getRecord } from '@/db/repository';
-import { CATEGORY_COLORS, CATEGORY_ICONS } from '@/theme';
+import { CATEGORY_COLORS } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { closeScreen } from '@/utils/navigation';
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export default function CategoryFormScreen() {
   const theme = useAppTheme();
@@ -21,7 +20,8 @@ export default function CategoryFormScreen() {
   const [name, setName] = useState('');
   const [type, setType] = useState<EntryType>(params.type ?? 'expense');
   const [color, setColor] = useState(CATEGORY_COLORS[0]!);
-  const [icon, setIcon] = useState<string>(CATEGORY_ICONS[0]);
+  const [icon, setIcon] = useState('dots-horizontal-circle-outline');
+  const [iconTouched, setIconTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,6 +35,7 @@ export default function CategoryFormScreen() {
       setType(c.type);
       setColor(c.color);
       setIcon(c.icon);
+      setIconTouched(true);
     });
   }, [params.id]);
 
@@ -84,6 +85,7 @@ export default function CategoryFormScreen() {
             onChangeText={(t) => {
               setName(t);
               setError(null);
+              if (!iconTouched) setIcon(suggestIcon(t) ?? 'dots-horizontal-circle-outline');
             }}
             error={!!error}
           />
@@ -92,50 +94,15 @@ export default function CategoryFormScreen() {
           </HelperText>
         </View>
 
-        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-          Cor
-        </Text>
-        <View style={styles.wrap}>
-          {CATEGORY_COLORS.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setColor(c)}
-              accessibilityLabel={`Cor ${c}`}
-              accessibilityState={{ selected: c === color }}
-              style={[styles.swatch, { backgroundColor: c, borderColor: c === color ? theme.colors.onSurface : 'transparent' }]}>
-              {c === color && <MaterialCommunityIcons name="check" size={18} color="#FFFFFF" />}
-            </Pressable>
-          ))}
-        </View>
-
-        <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-          Ícone
-        </Text>
-        <View style={styles.wrap}>
-          {CATEGORY_ICONS.map((i) => {
-            const selected = i === icon;
-            return (
-              <Pressable
-                key={i}
-                onPress={() => setIcon(i)}
-                accessibilityLabel={`Ícone ${i}`}
-                accessibilityState={{ selected }}
-                style={[
-                  styles.iconCell,
-                  {
-                    backgroundColor: selected ? color + '26' : theme.colors.surface,
-                    borderColor: selected ? color : theme.colors.outlineVariant,
-                  },
-                ]}>
-                <MaterialCommunityIcons
-                  name={i as IconName}
-                  size={22}
-                  color={selected ? color : theme.colors.onSurfaceVariant}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
+        <CategoryStylePicker
+          color={color}
+          icon={icon}
+          onColor={setColor}
+          onIcon={(i) => {
+            setIcon(i);
+            setIconTouched(true);
+          }}
+        />
 
         <Button mode="contained" onPress={save} loading={saving} disabled={saving} style={styles.save} contentStyle={styles.saveContent}>
           Salvar
@@ -182,9 +149,6 @@ export default function CategoryFormScreen() {
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' },
   preview: { alignItems: 'center', gap: 8, paddingVertical: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  iconCell: { width: 44, height: 44, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   save: { marginTop: 8 },
   saveContent: { paddingVertical: 6 },
 });

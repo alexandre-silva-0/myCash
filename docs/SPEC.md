@@ -195,7 +195,7 @@ Rotas protegidas exigem `Authorization: Bearer <access token>`. CRUD é feito no
 2. **Autenticação** — serviço auth (cadastro, login, refresh, logout, excluir conta, eventos), validação de JWT no gateway e no finance; telas de login/cadastro; Google Sign-In.
 3. **Banco local e sincronização** — SQLite, migrations locais, push/pull, indicador de sincronização.
 4. **Categorias, receitas e gastos** — CRUD de categorias (arquivar quando em uso), receitas avulsas e mensais, gastos à vista, parcelados ("só esta" ou "esta e as próximas") e fixos gerados ao abrir o mês (id UUID v5 de regra + mês; gerado com data de alteração antiga para qualquer edição real vencer), lista do mês, tela inicial com saldo previsto, pendências e gastos por categoria.
-5. **Painel do mês e relatórios** — resumo, gráficos, saldo previsto.
+5. **Painel do mês e relatórios** — resumo do mês (receitas, despesas, a pagar/receber, saldo previsto), gastos por categoria (barra segmentada + lista), últimos 12 meses (colunas receitas × despesas) e o já comprometido nos próximos 6 meses (fixos + parcelas, com a sobra prevista). Cores dos gráficos validadas para daltonismo (`theme.finance.chart`). Lançar ficou mais rápido: valor em destaque, sugestões de descrição pelo histórico (preenchem categoria e valor), categorias mais usadas primeiro, criar categoria sem sair do lançamento (ícone sugerido pelo nome) e "Adicionar e lançar outro".
 6. **Orçamentos e metas** — limites, alertas, metas e aportes.
 7. **Exportar/importar** — CSV e PDF.
 8. **Produção** — Dockerfile por serviço, compose de produção, HTTPS, build para a Play Store.

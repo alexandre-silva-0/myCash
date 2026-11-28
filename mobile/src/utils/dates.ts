@@ -83,6 +83,12 @@ export function dayLabel(isoDate: string): string {
   return yy === new Date().getFullYear() ? label : `${label} de ${yy}`;
 }
 
+/** "2026-11" -> "nov"; janeiro leva o ano numa segunda linha ("jan" + "27") para marcar a virada. */
+export function monthShortLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m === 1 ? `jan\n${String(y).slice(2)}` : MONTHS_SHORT[m - 1]!;
+}
+
 /** "2026-11-28" -> "28 nov" */
 export function shortDate(isoDate: string): string {
   const [, mm, dd] = isoDate.split('-').map(Number);
