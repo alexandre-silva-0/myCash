@@ -17,14 +17,15 @@ import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
 import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { addMonths, currentMonth, monthShortLabel } from '@/utils/dates';
-import { formatMoney, formatMonth } from '@/utils/format';
+import { useI18n } from '@/i18n';
+import { addMonths, currentMonth } from '@/utils/dates';
 import { useLayout } from '@/utils/layout';
 
 const MAX_PARTS = 6;
 
 export default function ReportsScreen() {
   const theme = useAppTheme();
+  const { s: t, f } = useI18n();
   const sync = useSyncState();
   const [month, setMonth] = useState(currentMonth());
   const [catType, setCatType] = useState<EntryType>('expense');
@@ -74,42 +75,42 @@ export default function ReportsScreen() {
           <View style={styles.kpiLabel}>
             <MaterialCommunityIcons name="arrow-top-right" size={14} color={theme.finance.income} />
             <Text variant="labelMedium" style={muted}>
-              Receitas
+              {t.common.incomes}
             </Text>
           </View>
           <Text variant="titleMedium" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(s.income)}
+            {f.money(s.income)}
           </Text>
           <Text variant="labelSmall" style={muted}>
-            {toReceive > 0 ? `${formatMoney(toReceive)} a receber` : 'tudo recebido'}
+            {toReceive > 0 ? t.home.toReceive(f.money(toReceive)) : t.reports.allReceived}
           </Text>
         </View>
         <View style={[styles.kpi, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
           <View style={styles.kpiLabel}>
             <MaterialCommunityIcons name="arrow-bottom-left" size={14} color={theme.finance.expense} />
             <Text variant="labelMedium" style={muted}>
-              Despesas
+              {t.common.expenses}
             </Text>
           </View>
           <Text variant="titleMedium" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatMoney(s.expense)}
+            {f.money(s.expense)}
           </Text>
           <Text variant="labelSmall" style={muted}>
-            {toPay > 0 ? `${formatMoney(toPay)} a pagar` : 'tudo pago'}
+            {toPay > 0 ? t.home.toPay(f.money(toPay)) : t.reports.allPaid}
           </Text>
         </View>
       </View>
       <View style={[styles.balance, { backgroundColor: theme.colors.primaryContainer }]}>
         <View style={styles.flex}>
           <Text variant="labelLarge" style={{ color: theme.colors.onPrimaryContainer }}>
-            Saldo previsto do mês
+            {t.reports.monthForecast}
           </Text>
           <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>
-            Fixos {formatMoney(s.fixed)} · variáveis e parcelas {formatMoney(s.variable)}
+            {t.reports.fixedVariable(f.money(s.fixed), f.money(s.variable))}
           </Text>
         </View>
         <Text variant="titleLarge" style={[styles.bold, moneyText, { color: theme.colors.onPrimaryContainer }]}>
-          {formatMoney(s.income - s.expense)}
+          {f.money(s.income - s.expense)}
         </Text>
       </View>
 
@@ -120,20 +121,20 @@ export default function ReportsScreen() {
           <View style={card}>
             <View style={styles.cardHeader}>
               <Text variant="titleMedium" style={styles.bold}>
-                Por categoria
-              </Text>
+                  {t.reports.byCategory}
+                </Text>
             </View>
             <SegmentedButtons
               value={catType}
               onValueChange={(v) => setCatType(v as EntryType)}
               density="small"
               buttons={[
-                { value: 'expense', label: 'Despesas' },
-                { value: 'income', label: 'Receitas' },
+                { value: 'expense', label: t.common.expenses },
+                { value: 'income', label: t.common.incomes },
               ]}
             />
             {cats.length === 0 ? (
-              <EmptyState icon="chart-donut" title="Sem lançamentos" description={`Nada lançado em ${formatMonth(month)}.`} />
+              <EmptyState icon="chart-donut" title={t.reports.noEntries} description={t.reports.nothingIn(f.month(month))} />
             ) : (
               <>
                 <SegmentedBar parts={parts} />
@@ -147,10 +148,10 @@ export default function ReportsScreen() {
                         <View style={styles.flex}>
                           <View style={styles.catTop}>
                             <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
-                              {cat?.name ?? 'Sem categoria'}
+                              {cat?.name ?? t.common.noCategory}
                             </Text>
                             <Text variant="bodyMedium" style={styles.bold}>
-                              {formatMoney(x.total)}
+                              {f.money(x.total)}
                             </Text>
                           </View>
                           <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
@@ -162,7 +163,7 @@ export default function ReportsScreen() {
                             />
                           </View>
                           <Text variant="labelSmall" style={muted}>
-                            {Math.round(pct * 100)}% · {x.count} {x.count === 1 ? 'lançamento' : 'lançamentos'}
+                            {t.reports.share(Math.round(pct * 100), x.count)}
                           </Text>
                         </View>
                       </View>
@@ -178,34 +179,34 @@ export default function ReportsScreen() {
           <View style={card}>
             <View style={styles.cardHeader}>
               <Text variant="titleMedium" style={styles.bold}>
-                Últimos 12 meses
-              </Text>
+                  {t.reports.last12}
+                </Text>
               <Legend
                 series={[
-                  { label: 'Receitas', color: c.income },
-                  { label: 'Despesas', color: c.expense },
+                  { label: t.common.incomes, color: c.income },
+                  { label: t.common.expenses, color: c.expense },
                 ]}
               />
             </View>
             <ColumnChart
               mode="grouped"
               series={[
-                { label: 'Receitas', color: c.income },
-                { label: 'Despesas', color: c.expense },
+                { label: t.common.incomes, color: c.income },
+                  { label: t.common.expenses, color: c.expense },
               ]}
-              columns={history.map((h) => ({ key: h.month, label: monthShortLabel(h.month), values: [h.income, h.expense] }))}
+              columns={history.map((h) => ({ key: h.month, label: f.monthShort(h.month), values: [h.income, h.expense] }))}
               selected={histSel?.month ?? null}
               onSelect={setSelHistory}
             />
             {histSel && (
               <View style={[styles.detail, { backgroundColor: theme.colors.surfaceVariant }]}>
                 <Text variant="labelLarge" style={styles.bold}>
-                  {formatMonth(histSel.month)}
+                  {f.month(histSel.month)}
                 </Text>
                 <View style={styles.detailRow}>
-                  <DetailValue label="Receitas" value={histSel.income} color={c.income} />
-                  <DetailValue label="Despesas" value={histSel.expense} color={c.expense} />
-                  <DetailValue label="Saldo" value={histSel.income - histSel.expense} />
+                  <DetailValue label={t.common.incomes} value={histSel.income} color={c.income} />
+                  <DetailValue label={t.common.expenses} value={histSel.expense} color={c.expense} />
+                  <DetailValue label={t.common.balance} value={histSel.income - histSel.expense} />
                 </View>
               </View>
             )}
@@ -216,26 +217,26 @@ export default function ReportsScreen() {
             <View style={styles.cardHeader}>
               <View style={styles.flex}>
                 <Text variant="titleMedium" style={styles.bold}>
-                  Já comprometido
-                </Text>
+                    {t.reports.committed}
+                  </Text>
                 <Text variant="bodySmall" style={muted}>
-                  Gastos fixos e parcelas dos próximos 6 meses
+                  {t.reports.committedSub}
                 </Text>
               </View>
               <Legend
                 series={[
-                  { label: 'Fixos', color: c.fixed },
-                  { label: 'Parcelas', color: c.installments },
+                  { label: t.reports.fixed, color: c.fixed },
+                  { label: t.reports.installments, color: c.installments },
                 ]}
               />
             </View>
             {future.every((f) => f.fixed + f.installments === 0) ? (
               <EmptyState
                 icon="calendar-check-outline"
-                title="Nada comprometido"
-                description="Gastos fixos e compras parceladas aparecem aqui.">
+                title={t.reports.nothingCommitted}
+              description={t.reports.nothingCommittedText}>
                 <Text variant="labelLarge" style={{ color: theme.colors.primary }} onPress={() => router.push('/recurring')}>
-                  Cadastrar gastos fixos
+                  {t.reports.addFixed}
                 </Text>
               </EmptyState>
             ) : (
@@ -243,10 +244,10 @@ export default function ReportsScreen() {
                 <ColumnChart
                   mode="stacked"
                   series={[
-                    { label: 'Fixos', color: c.fixed },
-                    { label: 'Parcelas', color: c.installments },
+                    { label: t.reports.fixed, color: c.fixed },
+                  { label: t.reports.installments, color: c.installments },
                   ]}
-                  columns={future.map((f) => ({ key: f.month, label: monthShortLabel(f.month), values: [f.fixed, f.installments] }))}
+                  columns={future.map((m) => ({ key: m.month, label: f.monthShort(m.month), values: [m.fixed, m.installments] }))}
                   selected={futSel?.month ?? null}
                   onSelect={setSelFuture}
                   height={120}
@@ -254,15 +255,15 @@ export default function ReportsScreen() {
                 {futSel && (
                   <View style={[styles.detail, { backgroundColor: theme.colors.surfaceVariant }]}>
                     <Text variant="labelLarge" style={styles.bold}>
-                      {formatMonth(futSel.month)}
+                      {f.month(futSel.month)}
                     </Text>
                     <View style={styles.detailRow}>
-                      <DetailValue label="Fixos" value={futSel.fixed} color={c.fixed} />
-                      <DetailValue label="Parcelas" value={futSel.installments} color={c.installments} />
-                      <DetailValue label="Sobra prevista" value={futSel.income - futSel.fixed - futSel.installments} />
+                      <DetailValue label={t.reports.fixed} value={futSel.fixed} color={c.fixed} />
+                      <DetailValue label={t.reports.installments} value={futSel.installments} color={c.installments} />
+                      <DetailValue label={t.reports.leftover} value={futSel.income - futSel.fixed - futSel.installments} />
                     </View>
                     <Text variant="labelSmall" style={muted}>
-                      Sobra = receitas mensais ({formatMoney(futSel.income)}) − fixos − parcelas, antes dos gastos variáveis.
+                      {t.reports.leftoverNote(f.money(futSel.income))}
                     </Text>
                   </View>
                 )}
@@ -277,6 +278,7 @@ export default function ReportsScreen() {
 
 function DetailValue({ label, value, color }: { label: string; value: number; color?: string }) {
   const theme = useAppTheme();
+  const { f } = useI18n();
   return (
     <View style={styles.flex}>
       <View style={styles.detailLabel}>
@@ -286,7 +288,7 @@ function DetailValue({ label, value, color }: { label: string; value: number; co
         </Text>
       </View>
       <Text variant="titleSmall" style={[styles.bold, moneyText]} numberOfLines={1} adjustsFontSizeToFit>
-        {formatMoney(value)}
+        {f.money(value)}
       </Text>
     </View>
   );

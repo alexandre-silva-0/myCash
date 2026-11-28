@@ -1,12 +1,19 @@
 import { TextInput } from 'react-native-paper';
 
-import { formatMoney } from '@/utils/format';
+import { useI18n } from '@/i18n';
+
+/** Digitado -> centavos, respeitando as casas decimais da moeda (iene: "1234" = ¥1.234). */
+export function digitsToCents(text: string, digits: number): number {
+  const factor = 10 ** (2 - digits);
+  const raw = text.replace(/\D/g, '').slice(0, 11 - (2 - digits));
+  return raw ? Number(raw) * factor : 0;
+}
 
 /**
- * Campo de valor em reais. Guarda centavos: digitar "1234" mostra "R$ 12,34".
+ * Campo de valor na moeda da conta. Guarda centavos: digitar "1234" mostra "R$ 12,34".
  */
 export function MoneyInput({
-  label = 'Valor',
+  label,
   cents,
   onChange,
   error,
@@ -18,20 +25,19 @@ export function MoneyInput({
   error?: boolean;
   autoFocus?: boolean;
 }) {
+  const { s, f } = useI18n();
+  const text = f.money(cents);
   return (
     <TextInput
       mode="outlined"
-      label={label}
-      value={formatMoney(cents)}
-      onChangeText={(text) => {
-        const digits = text.replace(/\D/g, '').slice(0, 11);
-        onChange(digits ? Number(digits) : 0);
-      }}
+      label={label ?? s.common.amount}
+      value={text}
+      onChangeText={(t) => onChange(digitsToCents(t, f.digits))}
       keyboardType="number-pad"
       error={error}
       autoFocus={autoFocus}
       left={<TextInput.Icon icon="cash" />}
-      selection={{ start: formatMoney(cents).length, end: formatMoney(cents).length }}
+      selection={{ start: text.length, end: text.length }}
     />
   );
 }

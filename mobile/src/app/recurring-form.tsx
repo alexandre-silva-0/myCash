@@ -13,22 +13,23 @@ import { useLiveQuery } from '@/db/use-live-query';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { closeScreen } from '@/utils/navigation';
 import { addMonths, currentMonth, dateInMonth } from '@/utils/dates';
-import { formatMonth } from '@/utils/format';
+import { useI18n, usePreferences } from '@/i18n';
 
 /** Escolha de mês com setas. */
 function MonthField({ label, value, onChange }: { label: string; value: string; onChange: (m: string) => void }) {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
   return (
     <View style={[styles.monthField, { borderColor: theme.colors.outline }]}>
       <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
         {label}
       </Text>
       <View style={styles.monthRow}>
-        <IconButton icon="chevron-left" size={20} onPress={() => onChange(addMonths(value, -1))} accessibilityLabel="Mês anterior" />
+        <IconButton icon="chevron-left" size={20} onPress={() => onChange(addMonths(value, -1))} accessibilityLabel={s.common.previousMonth} />
         <Text variant="bodyLarge" style={styles.monthText}>
-          {formatMonth(value)}
+          {f.month(value)}
         </Text>
-        <IconButton icon="chevron-right" size={20} onPress={() => onChange(addMonths(value, 1))} accessibilityLabel="Próximo mês" />
+        <IconButton icon="chevron-right" size={20} onPress={() => onChange(addMonths(value, 1))} accessibilityLabel={s.common.nextMonth} />
       </View>
     </View>
   );
@@ -36,6 +37,8 @@ function MonthField({ label, value, onChange }: { label: string; value: string; 
 
 export default function RecurringFormScreen() {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
+  const { prefs } = usePreferences();
   const params = useLocalSearchParams<{ id?: string }>();
   const [rule, setRule] = useState<RecurringRule | null>(null);
   const [loaded, setLoaded] = useState(!params.id);
@@ -82,11 +85,11 @@ export default function RecurringFormScreen() {
   async function save() {
     const e: Record<string, string> = {};
     const dayNum = Number(day);
-    if (!description.trim()) e.description = 'Informe a descrição';
-    if (cents <= 0) e.amount = 'Informe o valor';
-    if (!categoryId) e.category = 'Escolha uma categoria';
-    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) e.day = 'Dia de 1 a 31';
-    if (hasEnd && endMonth < startMonth) e.end = 'O fim precisa ser depois do início';
+    if (!description.trim()) e.description = s.common.enterDescription;
+    if (cents <= 0) e.amount = s.common.enterAmount;
+    if (!categoryId) e.category = s.common.chooseCategory;
+    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) e.day = s.recurringForm.dayError;
+    if (hasEnd && endMonth < startMonth) e.end = s.recurringForm.endError;
     setErrors(e);
     if (Object.keys(e).length) return;
 
@@ -116,7 +119,8 @@ export default function RecurringFormScreen() {
     closeScreen();
   }
 
-  const title = rule ? (income ? 'Editar receita mensal' : 'Editar gasto fixo') : 'Novo fixo';
+  const title = rule ? (income ? s.recurringForm.editIncome : s.recurringForm.editExpense) : s.recurringForm.newTitle;
+  const isSalary = !!rule && prefs?.salaryRuleId === rule.id;
   if (!loaded) return <Stack.Screen options={{ title }} />;
 
   return (
@@ -131,15 +135,15 @@ export default function RecurringFormScreen() {
               setCategoryId(null);
             }}
             buttons={[
-              { value: 'expense', label: 'Gasto fixo', icon: 'arrow-down', checkedColor: theme.finance.expense },
-              { value: 'income', label: 'Receita mensal', icon: 'arrow-up', checkedColor: theme.finance.income },
+              { value: 'expense', label: s.recurringForm.fixedExpense, icon: 'arrow-down', checkedColor: theme.finance.expense },
+              { value: 'income', label: s.recurringForm.monthlyIncome, icon: 'arrow-up', checkedColor: theme.finance.income },
             ]}
           />
         )}
         {rule && (
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            As alterações valem para os lançamentos ainda não {income ? 'recebidos' : 'pagos'} de{' '}
-            {formatMonth(currentMonth())} em diante. Meses anteriores e já {income ? 'recebidos' : 'pagos'} não mudam.
+            {s.recurringForm.changesNote(income, f.month(currentMonth()))}
+            {isSalary ? `\n${s.recurringForm.fromSettings}` : ''}
           </Text>
         )}
 
@@ -150,10 +154,10 @@ export default function RecurringFormScreen() {
         <View>
           <TextInput
             mode="outlined"
-            label="Descrição"
+            label={s.common.description}
             value={description}
             maxLength={120}
-            placeholder={income ? 'Ex.: Salário' : 'Ex.: Aluguel'}
+            placeholder={income ? s.recurringForm.incomePlaceholder : s.recurringForm.expensePlaceholder}
             onChangeText={setDescription}
             left={<TextInput.Icon icon="text" />}
             error={!!errors.description}
@@ -166,7 +170,7 @@ export default function RecurringFormScreen() {
         <View>
           <TextInput
             mode="outlined"
-            label={income ? 'Dia do recebimento' : 'Dia do vencimento'}
+            label={income ? s.recurringForm.receiveDay : s.recurringForm.dueDay}
             value={day}
             onChangeText={(t) => setDay(t.replace(/\D/g, '').slice(0, 2))}
             keyboardType="number-pad"
@@ -174,30 +178,30 @@ export default function RecurringFormScreen() {
             error={!!errors.day}
           />
           <HelperText type={errors.day ? 'error' : 'info'}>
-            {errors.day || 'Em meses mais curtos, dias 29 a 31 caem no último dia do mês.'}
+            {errors.day || s.recurringForm.dayHelp}
           </HelperText>
         </View>
 
-        <MonthField label="Começa em" value={startMonth} onChange={setStartMonth} />
+        <MonthField label={s.recurringForm.startsIn} value={startMonth} onChange={setStartMonth} />
 
         <View style={[styles.switchRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
           <View style={styles.flex}>
-            <Text variant="bodyLarge">Tem data para acabar</Text>
+            <Text variant="bodyLarge">{s.recurringForm.hasEnd}</Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              Ex.: financiamento, contrato
+              {s.recurringForm.hasEndHint}
             </Text>
           </View>
           <Switch value={hasEnd} onValueChange={setHasEnd} color={accent} />
         </View>
-        {hasEnd && <MonthField label="Último mês" value={endMonth} onChange={setEndMonth} />}
+        {hasEnd && <MonthField label={s.recurringForm.lastMonth} value={endMonth} onChange={setEndMonth} />}
         {errors.end ? <HelperText type="error">{errors.end}</HelperText> : null}
 
         {rule && (
           <View style={[styles.switchRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
             <View style={styles.flex}>
-              <Text variant="bodyLarge">Ativo</Text>
+              <Text variant="bodyLarge">{s.recurringForm.active}</Text>
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                Pausado, não gera lançamentos novos
+                {s.recurringForm.activeHint}
               </Text>
             </View>
             <Switch value={active} onValueChange={setActive} color={accent} />
@@ -210,31 +214,30 @@ export default function RecurringFormScreen() {
           loading={saving}
           disabled={saving}
           buttonColor={accent}
-          textColor={theme.dark ? theme.colors.background : "#FFFFFF"}
+          textColor={theme.dark ? theme.colors.background : '#FFFFFF'}
           style={styles.save}
           contentStyle={styles.saveContent}>
-          Salvar
+          {s.common.save}
         </Button>
         {rule && (
           <Button mode="text" icon="delete-outline" textColor={theme.colors.error} onPress={() => setConfirmDelete(true)}>
-            Excluir
+            {s.common.delete}
           </Button>
         )}
       </ScrollView>
 
       <Portal>
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)}>
-          <Dialog.Title>Excluir “{rule?.description}”?</Dialog.Title>
+          <Dialog.Title>{s.recurringForm.deleteTitle(rule?.description ?? '')}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
-              Os lançamentos ainda não {income ? 'recebidos' : 'pagos'} deste mês em diante serão excluídos. Os já{' '}
-              {income ? 'recebidos' : 'pagos'} continuam no histórico.
+              {s.recurringForm.deleteText(income)}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDelete(false)}>Cancelar</Button>
+            <Button onPress={() => setConfirmDelete(false)}>{s.common.cancel}</Button>
             <Button textColor={theme.colors.error} onPress={remove}>
-              Excluir
+              {s.common.delete}
             </Button>
           </Dialog.Actions>
         </Dialog>

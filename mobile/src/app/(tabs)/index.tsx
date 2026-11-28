@@ -20,7 +20,7 @@ import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth } from '@/utils/dates';
 import { isAndroidBrowser, useAndroidApk } from '@/utils/android-app';
 import { useLayout } from '@/utils/layout';
-import { formatMoney, formatMonth } from '@/utils/format';
+import { useI18n, type Dict } from '@/i18n';
 
 const BANNER_KEY = 'mycash.apkBannerDismissed';
 
@@ -32,13 +32,14 @@ function bannerDismissed(): boolean {
   }
 }
 
-function greeting(): string {
+function greeting(s: Dict): string {
   const h = new Date().getHours();
-  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  return h < 12 ? s.home.morning : h < 18 ? s.home.afternoon : s.home.evening;
 }
 
 export default function HomeScreen() {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
   const { user } = useAuth();
   const month = currentMonth();
   const sync = useSyncState();
@@ -55,7 +56,7 @@ export default function HomeScreen() {
   const { data: categories = [] } = useLiveQuery(() => listCategories(true), [], ['categories']);
   const byId = useMemo(() => new Map<string, Category>(categories.map((c) => [c.id, c])), [categories]);
 
-  const s = summarize(list);
+  const sum = summarize(list);
   const pending = list.filter((t) => !t.paid).sort((a, b) => (a.date < b.date ? -1 : 1));
   const toPay = pending.filter((t) => t.type === 'expense').reduce((n, t) => n + t.amountCents, 0);
   const toReceive = pending.filter((t) => t.type === 'income').reduce((n, t) => n + t.amountCents, 0);
@@ -94,7 +95,7 @@ export default function HomeScreen() {
         <View style={twoColumns ? styles.colMain : styles.stack}>
           <View>
             <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-              {greeting()},
+              {greeting(s)},
             </Text>
             <Text variant="headlineSmall" style={styles.bold}>
               {user?.name.split(' ')[0]}
@@ -107,35 +108,35 @@ export default function HomeScreen() {
             <View style={[styles.blob, styles.blobB, { backgroundColor: theme.finance.heroAccent }]} />
             <View style={[styles.ring, { borderColor: theme.finance.heroBox }]} />
             <Text variant="labelLarge" style={{ color: theme.finance.onHeroMuted }}>
-              Saldo previsto · {formatMonth(month)}
+              {s.home.forecast(f.month(month))}
             </Text>
             <Text variant="displaySmall" style={[styles.heroValue, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(s.income - s.expense)}
+              {f.money(sum.income - sum.expense)}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.finance.onHeroMuted }}>
-              Realizado até agora: {formatMoney(s.incomeDone - s.expenseDone)}
+              {s.home.realized(f.money(sum.incomeDone - sum.expenseDone))}
             </Text>
             <View style={styles.heroRow}>
               <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
                 <View style={styles.heroLabel}>
                   <MaterialCommunityIcons name="arrow-up-circle" size={16} color={theme.finance.heroIncome} />
                   <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
-                    Receitas
+                    {s.common.incomes}
                   </Text>
                 </View>
                 <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatMoney(s.income)}
+                  {f.money(sum.income)}
                 </Text>
               </View>
               <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
                 <View style={styles.heroLabel}>
                   <MaterialCommunityIcons name="arrow-down-circle" size={16} color={theme.finance.heroExpense} />
                   <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
-                    Despesas
+                    {s.common.expenses}
                   </Text>
                 </View>
                 <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatMoney(s.expense)}
+                  {f.money(sum.expense)}
                 </Text>
               </View>
             </View>
@@ -145,14 +146,14 @@ export default function HomeScreen() {
           <View style={styles.actions}>
             <QuickAction
               icon="arrow-bottom-left"
-              label="Nova despesa"
+              label={s.home.newExpense}
               color={theme.finance.expense}
               bg={theme.finance.expenseContainer}
               onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}
             />
             <QuickAction
               icon="arrow-top-right"
-              label="Nova receita"
+              label={s.home.newIncome}
               color={theme.finance.income}
               bg={theme.finance.incomeContainer}
               onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'income' } })}
@@ -164,12 +165,12 @@ export default function HomeScreen() {
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
                 <Text variant="titleMedium" style={styles.bold}>
-                  Pendências do mês
+                  {s.home.pendingTitle}
                 </Text>
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {toPay > 0 ? `${formatMoney(toPay)} a pagar` : ''}
+                  {toPay > 0 ? s.home.toPay(f.money(toPay)) : ''}
                   {toPay > 0 && toReceive > 0 ? ' · ' : ''}
-                  {toReceive > 0 ? `${formatMoney(toReceive)} a receber` : ''}
+                  {toReceive > 0 ? s.home.toReceive(f.money(toReceive)) : ''}
                 </Text>
               </View>
               <View style={[styles.card, card]}>
@@ -188,18 +189,18 @@ export default function HomeScreen() {
               </View>
               {pending.length > 5 && (
                 <Button compact onPress={() => router.push('/transactions')} style={styles.more}>
-                  Ver todas as {pending.length} pendências
+                  {s.home.seeAllPending(pending.length)}
                 </Button>
               )}
             </View>
           )}
         </View>
         <View style={twoColumns ? styles.colSide : styles.stack}>
-          {/* Gastos por categoria */}
+          {/* {s.home.byCategory} */}
           {byCategory.length > 0 && (
             <View style={styles.section}>
               <Text variant="titleMedium" style={styles.bold}>
-                Gastos por categoria
+                {s.home.byCategory}
               </Text>
               <View style={[styles.card, card, styles.cardPad]}>
                 {byCategory.map(([catId, total]) => {
@@ -211,17 +212,17 @@ export default function HomeScreen() {
                       <View style={styles.flex}>
                         <View style={styles.catTop}>
                           <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>
-                            {cat?.name ?? 'Sem categoria'}
+                            {cat?.name ?? s.common.noCategory}
                           </Text>
                           <Text variant="bodyMedium" style={[styles.bold, moneyText]}>
-                            {formatMoney(total)}
+                            {f.money(total)}
                           </Text>
                         </View>
                         <View style={[styles.track, { backgroundColor: theme.colors.surfaceVariant }]}>
                           <View style={[styles.bar, { backgroundColor: color, width: `${Math.max(4, (total / maxCat) * 100)}%` }]} />
                         </View>
                         <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                          {Math.round((total / s.expense) * 100)}% das despesas
+                          {s.home.ofExpenses(Math.round((total / sum.expense) * 100))}
                         </Text>
                       </View>
                     </View>
@@ -231,15 +232,15 @@ export default function HomeScreen() {
             </View>
           )}
 
-          {/* Últimos lançamentos */}
+          {/* {s.home.latest} */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text variant="titleMedium" style={styles.bold}>
-                Últimos lançamentos
+                {s.home.latest}
               </Text>
               {recent.length > 0 && (
                 <Button compact onPress={() => router.push('/transactions')}>
-                  Ver todos
+                  {s.home.seeAll}
                 </Button>
               )}
             </View>
@@ -247,8 +248,8 @@ export default function HomeScreen() {
               <View style={[styles.card, card]}>
                 <EmptyState
                   icon="wallet-plus-outline"
-                  title="Comece pelo seu mês"
-                  description="Cadastre seu salário, os gastos fixos e o que for gastando. O MyCash calcula o resto."
+                  title={s.home.emptyTitle}
+                  description={s.home.emptyText}
                 />
               </View>
             ) : (

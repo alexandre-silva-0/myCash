@@ -90,6 +90,8 @@ export const SYNC_TABLES: SyncTable[] = [
       installmentGroupId: { type: UUID, allowNull: true },
       installmentNumber: { type: DataTypes.SMALLINT, allowNull: true },
       installmentTotal: { type: DataTypes.SMALLINT, allowNull: true },
+      workedMinutes: { type: DataTypes.INTEGER, allowNull: true },
+      hourlyRateCents: { type: DataTypes.INTEGER, allowNull: true },
     },
     schema: z.object({
       type: z.enum(['income', 'expense']),
@@ -105,8 +107,35 @@ export const SYNC_TABLES: SyncTable[] = [
       installmentGroupId: id.nullable(),
       installmentNumber: z.number().int().min(1).max(999).nullable(),
       installmentTotal: z.number().int().min(1).max(999).nullable(),
+      // Receita por hora: minutos trabalhados e valor da hora usado. Opcionais: versões
+      // antigas do app não enviam estes campos.
+      workedMinutes: z.number().int().min(1).max(1_000_000).nullable().optional(),
+      hourlyRateCents: cents.nullable().optional(),
     }),
     booleans: ['paid'],
+  },
+  {
+    // Preferências da conta: um registro por usuário (id derivado do usuário no app).
+    key: 'preferences',
+    table: 'user_preferences',
+    attributes: {
+      currency: { type: DataTypes.CHAR(3), allowNull: false },
+      language: { type: STR(5), allowNull: true },
+      hourlyRateCents: { type: DataTypes.INTEGER, allowNull: true },
+      salaryCents: { type: DataTypes.INTEGER, allowNull: true },
+      salaryDay: { type: DataTypes.TINYINT, allowNull: true },
+      salaryRuleId: { type: UUID, allowNull: true },
+    },
+    schema: z.object({
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      // null = idioma do aparelho
+      language: z.enum(['pt', 'en', 'es']).nullable(),
+      hourlyRateCents: cents.nullable(),
+      salaryCents: cents.nullable(),
+      salaryDay: z.number().int().min(1).max(31).nullable(),
+      salaryRuleId: id.nullable(),
+    }),
+    booleans: [],
   },
   {
     key: 'budgets',

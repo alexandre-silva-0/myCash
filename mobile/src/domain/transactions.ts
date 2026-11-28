@@ -23,6 +23,14 @@ export interface EntryInput {
   date: string;
   paid: boolean;
   notes: string | null;
+  /** Receita por hora: minutos trabalhados e valor da hora (o valor total já vem calculado). */
+  workedMinutes?: number | null;
+  hourlyRateCents?: number | null;
+}
+
+/** Valor de uma receita por hora, arredondado ao centavo. */
+export function hourlyAmount(minutes: number, rateCents: number): number {
+  return Math.round((minutes * rateCents) / 60);
 }
 
 /** "só esta" ou "esta e as próximas" (parcelas). */
@@ -46,6 +54,8 @@ export async function createSingle(input: EntryInput): Promise<void> {
     installmentGroupId: null,
     installmentNumber: null,
     installmentTotal: null,
+    workedMinutes: input.type === 'income' ? (input.workedMinutes ?? null) : null,
+    hourlyRateCents: input.type === 'income' ? (input.hourlyRateCents ?? null) : null,
   });
 }
 
@@ -81,6 +91,8 @@ export async function createInstallments(input: EntryInput, count: number): Prom
         installmentGroupId: groupId,
         installmentNumber: i + 1,
         installmentTotal: count,
+        workedMinutes: null,
+        hourlyRateCents: null,
       };
       await insertRecord<Transaction>('transactions', record, { silent: true });
     }
@@ -110,6 +122,8 @@ export async function updateTransaction(tx: Transaction, input: EntryInput, scop
     competenceMonth: tx.recurringId ? tx.competenceMonth : monthOf(input.date),
     paid: input.paid,
     notes: input.notes,
+    workedMinutes: input.workedMinutes ?? null,
+    hourlyRateCents: input.hourlyRateCents ?? null,
   };
   if (scope === 'one' || !tx.installmentGroupId) {
     await updateRecord<Transaction>('transactions', tx.id, own);

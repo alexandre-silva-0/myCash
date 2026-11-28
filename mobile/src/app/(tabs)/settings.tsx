@@ -6,6 +6,15 @@ import { Avatar, Button, Card, Dialog, HelperText, List, Portal, SegmentedButton
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
 import { AndroidAppPanel } from '@/components/android-app';
+import {
+  CurrencyDialog,
+  HourlyRateDialog,
+  LanguageDialog,
+  SalaryDialog,
+  preferenceSummaries,
+} from '@/components/preference-dialogs';
+import { useI18n, usePreferences, type Dict } from '@/i18n';
+import type { Formatters } from '@/i18n/format';
 import { syncNow, useSyncState, type SyncState } from '@/sync/sync-manager';
 import { useThemePreference, type ThemePreference } from '@/theme/theme-preference';
 import { useAndroidApk } from '@/utils/android-app';
@@ -19,19 +28,23 @@ function initials(name: string) {
     .join('');
 }
 
-function describeSync(s: SyncState): string {
-  if (s.status === 'syncing') return 'Sincronizando...';
-  if (s.status === 'offline') return 'Sem conexão. As alterações serão enviadas quando a internet voltar.';
-  if (s.status === 'error') return `Erro: ${s.error ?? 'falha na sincronização'}`;
-  if (!s.lastSyncedAt) return 'Ainda não sincronizado';
-  const d = new Date(s.lastSyncedAt);
+function describeSync(sync: SyncState, s: Dict, f: Formatters): string {
+  if (sync.status === 'syncing') return s.sync.syncingLong;
+  if (sync.status === 'offline') return s.sync.offlineLong;
+  if (sync.status === 'error') return s.sync.errorLong(sync.error ?? s.sync.failed);
+  if (!sync.lastSyncedAt) return s.sync.never;
+  const d = new Date(sync.lastSyncedAt);
   const sameDay = d.toDateString() === new Date().toDateString();
-  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return sameDay ? `Sincronizado hoje às ${time}` : `Sincronizado em ${d.toLocaleDateString('pt-BR')} às ${time}`;
+  const time = f.time(d);
+  return sameDay ? s.sync.syncedToday(time) : s.sync.syncedOn(f.date(d.toISOString()), time);
 }
+
+type PrefDialog = 'currency' | 'language' | 'hourly' | 'salary' | null;
 
 export default function SettingsScreen() {
   const theme = useTheme();
+  const { s, f } = useI18n();
+  const { prefs } = usePreferences();
   const { preference, setPreference } = useThemePreference();
   const { user, signOut, deleteAccount } = useAuth();
   const sync = useSyncState();
@@ -40,6 +53,7 @@ export default function SettingsScreen() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<PrefDialog>(null);
 
   if (!user) return null;
 
@@ -49,11 +63,7 @@ export default function SettingsScreen() {
     try {
       await deleteAccount();
     } catch (err) {
-      setDeleteError(
-        err instanceof ApiError && err.isNetwork
-          ? 'Sem conexão. Para excluir a conta é preciso estar online.'
-          : 'Não foi possível excluir a conta. Tente novamente.',
-      );
+      setDeleteError(err instanceof ApiError && err.isNetwork ? s.settings.deleteOffline : s.settings.deleteFailed);
       setDeleting(false);
     }
   }
@@ -65,6 +75,9 @@ export default function SettingsScreen() {
   }
 
   const group = [styles.group, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }];
+  const summary = preferenceSummaries(s, f, prefs);
+  const chevron = (props: { color: string }) => <List.Icon {...props} icon="chevron-right" />;
+  const close = () => setDialog(null);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -77,35 +90,69 @@ export default function SettingsScreen() {
       </Card>
 
       <List.Section>
-        <List.Subheader>Organização</List.Subheader>
+        <List.Subheader>{s.settings.organization}</List.Subheader>
         <View style={group}>
           <List.Item
-            title="Categorias"
-            description="Criar, editar e arquivar categorias"
+            title={s.screens.categories}
+            description={s.settings.categoriesDesc}
             left={(props) => <List.Icon {...props} icon="shape-outline" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            right={chevron}
             onPress={() => router.push('/categories')}
           />
           <List.Item
-            title="Fixos do mês"
-            description="Gastos fixos e receitas mensais"
+            title={s.screens.recurring}
+            description={s.settings.recurringDesc}
             left={(props) => <List.Icon {...props} icon="repeat" />}
-            right={(props) => <List.Icon {...props} icon="chevron-right" />}
+            right={chevron}
             onPress={() => router.push('/recurring')}
           />
         </View>
       </List.Section>
 
       <List.Section>
-        <List.Subheader>Aparência</List.Subheader>
+        <List.Subheader>{s.settings.preferences}</List.Subheader>
+        <View style={group}>
+          <List.Item
+            title={s.settings.salary}
+            description={summary.salary}
+            left={(props) => <List.Icon {...props} icon="cash-multiple" />}
+            right={chevron}
+            onPress={() => setDialog('salary')}
+          />
+          <List.Item
+            title={s.settings.hourlyRate}
+            description={prefs?.hourlyRateCents ? summary.hourly : s.settings.hourlyRateDesc}
+            left={(props) => <List.Icon {...props} icon="clock-outline" />}
+            right={chevron}
+            onPress={() => setDialog('hourly')}
+          />
+          <List.Item
+            title={s.settings.currency}
+            description={summary.currency}
+            left={(props) => <List.Icon {...props} icon="currency-usd" />}
+            right={chevron}
+            onPress={() => setDialog('currency')}
+          />
+          <List.Item
+            title={s.settings.language}
+            description={s.languageName}
+            left={(props) => <List.Icon {...props} icon="translate" />}
+            right={chevron}
+            onPress={() => setDialog('language')}
+          />
+        </View>
+      </List.Section>
+
+      <List.Section>
+        <List.Subheader>{s.settings.appearance}</List.Subheader>
         <View style={styles.indent}>
           <SegmentedButtons
             value={preference}
             onValueChange={(v) => setPreference(v as ThemePreference)}
             buttons={[
-              { value: 'system', label: 'Sistema', icon: 'theme-light-dark' },
-              { value: 'light', label: 'Claro', icon: 'white-balance-sunny' },
-              { value: 'dark', label: 'Escuro', icon: 'weather-night' },
+              { value: 'system', label: s.settings.themeSystem, icon: 'theme-light-dark' },
+              { value: 'light', label: s.settings.themeLight, icon: 'white-balance-sunny' },
+              { value: 'dark', label: s.settings.themeDark, icon: 'weather-night' },
             ]}
           />
         </View>
@@ -113,7 +160,7 @@ export default function SettingsScreen() {
 
       {apk && (
         <List.Section>
-          <List.Subheader>App para Android</List.Subheader>
+          <List.Subheader>{s.settings.androidApp}</List.Subheader>
           <View style={[group, styles.panel]}>
             <AndroidAppPanel info={apk} />
           </View>
@@ -121,16 +168,12 @@ export default function SettingsScreen() {
       )}
 
       <List.Section>
-        <List.Subheader>Sincronização</List.Subheader>
+        <List.Subheader>{s.settings.sync}</List.Subheader>
         <View style={[group, styles.groupPad]}>
           <List.Item
-            title={describeSync(sync)}
+            title={describeSync(sync, s, f)}
             titleNumberOfLines={2}
-            description={
-              sync.pending > 0
-                ? `${sync.pending} ${sync.pending === 1 ? 'alteração aguardando' : 'alterações aguardando'} envio`
-                : 'Todos os dados estão no servidor'
-            }
+            description={sync.pending > 0 ? s.sync.waiting(sync.pending) : s.sync.allOnServer}
             left={(props) => (
               <List.Icon
                 {...props}
@@ -141,7 +184,7 @@ export default function SettingsScreen() {
           />
           {sync.rejected > 0 && (
             <HelperText type="error" style={styles.indent}>
-              {sync.rejected} {sync.rejected === 1 ? 'registro foi recusado' : 'registros foram recusados'} pelo servidor.
+              {s.sync.rejected(sync.rejected)}
             </HelperText>
           )}
           <Button
@@ -151,23 +194,23 @@ export default function SettingsScreen() {
             loading={sync.status === 'syncing'}
             disabled={sync.status === 'syncing'}
             style={styles.indent}>
-            Sincronizar agora
+            {s.sync.syncNow}
           </Button>
         </View>
       </List.Section>
 
       <List.Section>
-        <List.Subheader>Conta</List.Subheader>
+        <List.Subheader>{s.settings.account}</List.Subheader>
         <View style={group}>
           <List.Item
-            title="Sair"
-            description="Desconectar este aparelho"
+            title={s.settings.signOut}
+            description={s.settings.signOutDesc}
             left={(props) => <List.Icon {...props} icon="logout" />}
             onPress={handleSignOut}
           />
           <List.Item
-            title="Excluir conta"
-            description="Apaga sua conta e todos os seus dados"
+            title={s.settings.deleteAccount}
+            description={s.settings.deleteAccountDesc}
             titleStyle={{ color: theme.colors.error }}
             left={(props) => <List.Icon {...props} icon="delete-outline" color={theme.colors.error} />}
             onPress={() => setConfirmDelete(true)}
@@ -175,48 +218,46 @@ export default function SettingsScreen() {
         </View>
       </List.Section>
 
+      <CurrencyDialog visible={dialog === 'currency'} onDismiss={close} />
+      <LanguageDialog visible={dialog === 'language'} onDismiss={close} />
+      <HourlyRateDialog visible={dialog === 'hourly'} onDismiss={close} />
+      <SalaryDialog visible={dialog === 'salary'} onDismiss={close} />
+
       <Portal>
         <Dialog visible={confirmSignOut} onDismiss={() => setConfirmSignOut(false)}>
           <Dialog.Icon icon="cloud-upload-outline" />
-          <Dialog.Title style={styles.center}>Alterações não sincronizadas</Dialog.Title>
+          <Dialog.Title style={styles.center}>{s.settings.unsyncedTitle}</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">
-              {sync.pending} {sync.pending === 1 ? 'alteração ainda não foi enviada' : 'alterações ainda não foram enviadas'} ao
-              servidor e {sync.pending === 1 ? 'será perdida' : 'serão perdidas'} se você sair agora. Conecte-se à internet e
-              sincronize antes de sair.
-            </Text>
+            <Text variant="bodyMedium">{s.settings.unsyncedText(sync.pending)}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmSignOut(false)}>Cancelar</Button>
+            <Button onPress={() => setConfirmSignOut(false)}>{s.common.cancel}</Button>
             <Button
               textColor={theme.colors.error}
               onPress={() => {
                 setConfirmSignOut(false);
                 void signOut();
               }}>
-              Sair mesmo assim
+              {s.settings.signOutAnyway}
             </Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={confirmDelete} onDismiss={() => !deleting && setConfirmDelete(false)}>
           <Dialog.Icon icon="alert-outline" color={theme.colors.error} />
-          <Dialog.Title style={styles.center}>Excluir conta?</Dialog.Title>
+          <Dialog.Title style={styles.center}>{s.settings.deleteTitle}</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">
-              Sua conta e todos os lançamentos, categorias, orçamentos e metas serão apagados permanentemente, em
-              todos os aparelhos. Essa ação não pode ser desfeita.
-            </Text>
+            <Text variant="bodyMedium">{s.settings.deleteText}</Text>
             <HelperText type="error" visible={!!deleteError}>
               {deleteError}
             </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmDelete(false)} disabled={deleting}>
-              Cancelar
+              {s.common.cancel}
             </Button>
             <Button textColor={theme.colors.error} onPress={handleDelete} loading={deleting} disabled={deleting}>
-              Excluir
+              {s.common.delete}
             </Button>
           </Dialog.Actions>
         </Dialog>

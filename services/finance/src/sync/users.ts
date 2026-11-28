@@ -4,7 +4,7 @@ import type { RequestHandler } from 'express';
 import { QueryTypes } from 'sequelize';
 
 import { sequelize } from '../db.js';
-import { DEFAULT_CATEGORIES } from '../default-categories.js';
+import { defaultCategories, type Language } from '../default-categories.js';
 import { Categories, syncModels } from './models.js';
 import { VersionAllocator } from './versions.js';
 
@@ -12,8 +12,9 @@ import { VersionAllocator } from './versions.js';
  * Cria as categorias padrão do usuário na primeira vez que ele aparece no finance
  * (pelo evento user.registered ou pela primeira sincronização — o que vier antes).
  * Idempotente: o lock em user_sync_state garante uma única criação.
+ * Os nomes saem no idioma do app de quem criou a conta.
  */
-export async function ensureSeeded(userId: string): Promise<boolean> {
+export async function ensureSeeded(userId: string, lang: Language = 'pt'): Promise<boolean> {
   const [state] = await sequelize.query('SELECT 1 FROM user_sync_state WHERE user_id = ?', {
     replacements: [userId],
     type: QueryTypes.SELECT,
@@ -28,7 +29,7 @@ export async function ensureSeeded(userId: string): Promise<boolean> {
     }
     const now = new Date();
     await Categories.bulkCreate(
-      DEFAULT_CATEGORIES.map((c) => ({
+      defaultCategories(lang).map((c) => ({
         id: randomUUID(),
         userId,
         ...c,

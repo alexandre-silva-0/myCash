@@ -47,6 +47,8 @@ function occurrenceFields(rule: RecurringRule, month: string): NewRecord<Transac
     installmentGroupId: null,
     installmentNumber: null,
     installmentTotal: null,
+    workedMinutes: null,
+    hourlyRateCents: null,
   };
 }
 

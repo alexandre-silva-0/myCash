@@ -4,8 +4,8 @@ import { Divider, HelperText, Text, TextInput, TouchableRipple } from 'react-nat
 
 import { descriptionSuggestions, type Suggestion } from '@/domain/reports';
 import type { Category, EntryType } from '@/domain/types';
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { formatMoney } from '@/utils/format';
 
 import { CategoryIcon } from './category-icon';
 
@@ -31,6 +31,7 @@ export function DescriptionInput({
   placeholder: string;
 }) {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
   const [focused, setFocused] = useState(false);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -51,13 +52,13 @@ export function DescriptionInput({
   const visible =
     focused &&
     picked !== value &&
-    items.filter((s) => s.description.toLocaleLowerCase('pt-BR') !== value.trim().toLocaleLowerCase('pt-BR')).length > 0;
+    items.filter((it) => it.description.toLocaleLowerCase(f.locale) !== value.trim().toLocaleLowerCase(f.locale)).length > 0;
 
   return (
     <View>
       <TextInput
         mode="outlined"
-        label="Descrição"
+        label={s.common.description}
         value={value}
         maxLength={120}
         placeholder={placeholder}
@@ -76,32 +77,32 @@ export function DescriptionInput({
       {visible && (
         <View style={[styles.list, { backgroundColor: theme.colors.elevation.level2, borderColor: theme.colors.outlineVariant }]}>
           <Text variant="labelSmall" style={[styles.hint, { color: theme.colors.onSurfaceVariant }]}>
-            Usados antes
+            {s.suggestions.usedBefore}
           </Text>
-          {items.map((s, i) => {
-            const cat = s.categoryId ? categories.get(s.categoryId) : undefined;
+          {items.map((it, i) => {
+            const cat = it.categoryId ? categories.get(it.categoryId) : undefined;
             return (
-              <View key={s.description}>
+              <View key={it.description}>
                 {i > 0 && <Divider />}
                 <TouchableRipple
                   onPress={() => {
-                    setPicked(s.description);
-                    onPick(s);
+                    setPicked(it.description);
+                    onPick(it);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Usar ${s.description}${cat ? `, ${cat.name}` : ''}, ${formatMoney(s.amountCents)}`}>
+                  accessibilityLabel={s.suggestions.useA11y(it.description, cat?.name ?? null, f.money(it.amountCents))}>
                   <View style={styles.row}>
                     <CategoryIcon icon={cat?.icon} color={cat?.color} size={30} />
                     <View style={styles.flex}>
                       <Text variant="bodyMedium" numberOfLines={1}>
-                        {s.description}
+                        {it.description}
                       </Text>
                       <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {cat?.name ?? 'Sem categoria'} · {s.uses}x
+                        {cat?.name ?? s.common.noCategory} · {it.uses}x
                       </Text>
                     </View>
                     <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {formatMoney(s.amountCents)}
+                      {f.money(it.amountCents)}
                     </Text>
                   </View>
                 </TouchableRipple>

@@ -37,4 +37,20 @@ export interface Transaction extends BaseRecord {
   installmentGroupId: string | null;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Receita por hora: minutos trabalhados e valor da hora usado no cálculo. */
+  workedMinutes: number | null;
+  hourlyRateCents: number | null;
+}
+
+export type LanguageCode = 'pt' | 'en' | 'es';
+
+export interface Preferences extends BaseRecord {
+  currency: string;
+  /** null = idioma do aparelho */
+  language: LanguageCode | null;
+  hourlyRateCents: number | null;
+  salaryCents: number | null;
+  salaryDay: number | null;
+  /** Receita fixa "Salário" criada a partir dos Ajustes. */
+  salaryRuleId: string | null;
 }

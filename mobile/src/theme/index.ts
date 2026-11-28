@@ -190,14 +190,17 @@ export const CATEGORY_COLORS = [
 ];
 
 /** Ícones para categorias (MaterialCommunityIcons), em grupos. */
-export const CATEGORY_ICON_GROUPS: { title: string; icons: string[] }[] = [
-  { title: 'Casa e contas', icons: ['home-outline', 'home-city-outline', 'key-outline', 'sofa-outline', 'washing-machine', 'lightning-bolt-outline', 'water-outline', 'wifi', 'phone-outline', 'television-classic', 'tools'] },
-  { title: 'Comida', icons: ['food', 'silverware-fork-knife', 'pizza', 'hamburger', 'coffee-outline', 'glass-mug-variant', 'cart-outline', 'basket-outline'] },
-  { title: 'Transporte', icons: ['car-outline', 'car-wrench', 'gas-station-outline', 'parking', 'bus', 'train', 'taxi', 'motorbike', 'bike', 'airplane'] },
-  { title: 'Saúde e cuidados', icons: ['heart-pulse', 'pill', 'medical-bag', 'hospital-box-outline', 'tooth-outline', 'glasses', 'spa-outline', 'lipstick', 'content-cut', 'dumbbell'] },
-  { title: 'Lazer e compras', icons: ['gamepad-variant-outline', 'movie-open-outline', 'music-note', 'ticket-outline', 'party-popper', 'beach', 'camera-outline', 'palette-outline', 'shopping-outline', 'store-outline', 'tshirt-crew-outline', 'gift-outline', 'gift', 'cake-variant-outline'] },
-  { title: 'Família e pets', icons: ['baby-face-outline', 'account-group-outline', 'paw', 'dog', 'cat', 'flower-outline', 'bed-outline', 'school-outline', 'book-open-variant', 'church-outline', 'hand-heart-outline'] },
-  { title: 'Dinheiro e trabalho', icons: ['briefcase-outline', 'laptop', 'cellphone', 'cash-multiple', 'cash-plus', 'cash-refund', 'hand-coin-outline', 'piggy-bank-outline', 'bank-outline', 'credit-card-outline', 'chart-line', 'trending-up', 'shield-check-outline', 'file-document-outline', 'receipt-text-outline', 'dots-horizontal-circle-outline'] },
+/** Grupos de ícones; o título de cada grupo vem das traduções (categories.iconGroups). */
+export type IconGroupKey = 'home' | 'food' | 'transport' | 'health' | 'leisure' | 'family' | 'money';
+
+export const CATEGORY_ICON_GROUPS: { key: IconGroupKey; icons: string[] }[] = [
+  { key: 'home', icons: ['home-outline', 'home-city-outline', 'key-outline', 'sofa-outline', 'washing-machine', 'lightning-bolt-outline', 'water-outline', 'wifi', 'phone-outline', 'television-classic', 'tools'] },
+  { key: 'food', icons: ['food', 'silverware-fork-knife', 'pizza', 'hamburger', 'coffee-outline', 'glass-mug-variant', 'cart-outline', 'basket-outline'] },
+  { key: 'transport', icons: ['car-outline', 'car-wrench', 'gas-station-outline', 'parking', 'bus', 'train', 'taxi', 'motorbike', 'bike', 'airplane'] },
+  { key: 'health', icons: ['heart-pulse', 'pill', 'medical-bag', 'hospital-box-outline', 'tooth-outline', 'glasses', 'spa-outline', 'lipstick', 'content-cut', 'dumbbell'] },
+  { key: 'leisure', icons: ['gamepad-variant-outline', 'movie-open-outline', 'music-note', 'ticket-outline', 'party-popper', 'beach', 'camera-outline', 'palette-outline', 'shopping-outline', 'store-outline', 'tshirt-crew-outline', 'gift-outline', 'gift', 'cake-variant-outline'] },
+  { key: 'family', icons: ['baby-face-outline', 'account-group-outline', 'paw', 'dog', 'cat', 'flower-outline', 'bed-outline', 'school-outline', 'book-open-variant', 'church-outline', 'hand-heart-outline'] },
+  { key: 'money', icons: ['briefcase-outline', 'laptop', 'cellphone', 'cash-multiple', 'cash-plus', 'cash-refund', 'hand-coin-outline', 'piggy-bank-outline', 'bank-outline', 'credit-card-outline', 'chart-line', 'trending-up', 'shield-check-outline', 'file-document-outline', 'receipt-text-outline', 'dots-horizontal-circle-outline'] },
 ];
 
 export const CATEGORY_ICONS = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons);

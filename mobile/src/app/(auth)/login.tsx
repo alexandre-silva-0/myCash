@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 
-import { ApiError } from '@/api/client';
+
 import { useAuth } from '@/auth/auth-context';
 import { AndroidAppDialog } from '@/components/android-app';
 import { AuthFormLayout } from '@/components/auth-form-layout';
 import { PasswordInput } from '@/components/password-input';
+import { errorText, useI18n } from '@/i18n';
 import { useAndroidApk } from '@/utils/android-app';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
+  const { s } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,16 +30,16 @@ export default function LoginScreen() {
     try {
       await signIn(email.trim(), password);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Não foi possível entrar');
+      setError(errorText(err, s, s.auth.signInFailed));
       setLoading(false);
     }
   }
 
   return (
-    <AuthFormLayout subtitle="Entre para acessar suas finanças">
+    <AuthFormLayout subtitle={s.auth.loginSubtitle}>
       <TextInput
         mode="outlined"
-        label="E-mail"
+        label={s.auth.email}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -47,7 +49,7 @@ export default function LoginScreen() {
         returnKeyType="next"
       />
       <PasswordInput
-        label="Senha"
+        label={s.auth.password}
         value={password}
         onChangeText={setPassword}
         autoComplete="current-password"
@@ -59,20 +61,20 @@ export default function LoginScreen() {
         {error}
       </HelperText>
       <Button mode="contained" onPress={submit} loading={loading} disabled={!canSubmit} contentStyle={styles.button}>
-        Entrar
+        {s.auth.signIn}
       </Button>
       <View style={styles.footer}>
-        <Text variant="bodyMedium">Ainda não tem conta?</Text>
+        <Text variant="bodyMedium">{s.auth.noAccount}</Text>
         <Link href="/register" asChild>
           <Button mode="text" compact>
-            Criar conta
+            {s.auth.createAccount}
           </Button>
         </Link>
       </View>
       {apk && (
         <>
           <Button mode="text" icon="android" onPress={() => setShowApk(true)} style={styles.apk}>
-            Baixar o app para Android
+            {s.auth.downloadAndroid}
           </Button>
           <AndroidAppDialog info={apk} visible={showApk} onDismiss={() => setShowApk(false)} />
         </>

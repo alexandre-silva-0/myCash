@@ -9,12 +9,14 @@ import { createCategory, removeCategory, updateCategory } from '@/domain/categor
 import { suggestIcon } from '@/domain/category-suggest';
 import type { Category, EntryType } from '@/domain/types';
 import { getRecord } from '@/db/repository';
+import { useI18n } from '@/i18n';
 import { CATEGORY_COLORS } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { closeScreen } from '@/utils/navigation';
 
 export default function CategoryFormScreen() {
   const theme = useAppTheme();
+  const { s } = useI18n();
   const params = useLocalSearchParams<{ id?: string; type?: EntryType }>();
   const [existing, setExisting] = useState<Category | null>(null);
   const [name, setName] = useState('');
@@ -42,7 +44,7 @@ export default function CategoryFormScreen() {
   async function save() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Informe o nome');
+      setError(s.common.enterName);
       return;
     }
     setSaving(true);
@@ -60,26 +62,26 @@ export default function CategoryFormScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: existing ? 'Editar categoria' : 'Nova categoria' }} />
+      <Stack.Screen options={{ title: existing ? s.categories.edit : s.categories.new }} />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.preview}>
           <CategoryIcon icon={icon} color={color} size={72} />
-          <Text variant="titleMedium">{name.trim() || 'Nova categoria'}</Text>
+          <Text variant="titleMedium">{name.trim() || s.categories.new}</Text>
         </View>
 
         <SegmentedButtons
           value={type}
           onValueChange={(v) => setType(v as EntryType)}
           buttons={[
-            { value: 'expense', label: 'Despesa', icon: 'arrow-down' },
-            { value: 'income', label: 'Receita', icon: 'arrow-up' },
+            { value: 'expense', label: s.common.expense, icon: 'arrow-down' },
+            { value: 'income', label: s.common.income, icon: 'arrow-up' },
           ]}
         />
 
         <View>
           <TextInput
             mode="outlined"
-            label="Nome"
+            label={s.common.name}
             value={name}
             maxLength={60}
             onChangeText={(t) => {
@@ -105,11 +107,11 @@ export default function CategoryFormScreen() {
         />
 
         <Button mode="contained" onPress={save} loading={saving} disabled={saving} style={styles.save} contentStyle={styles.saveContent}>
-          Salvar
+          {s.common.save}
         </Button>
         {existing && !existing.archived && (
           <Button mode="text" textColor={theme.colors.error} icon="archive-outline" onPress={() => setConfirmRemove(true)}>
-            Excluir ou arquivar
+            {s.categories.removeOrArchive}
           </Button>
         )}
         {existing?.archived && (
@@ -120,24 +122,23 @@ export default function CategoryFormScreen() {
               await updateCategory(existing.id, { archived: false });
               closeScreen();
             }}>
-            Desarquivar
+            {s.categories.unarchive}
           </Button>
         )}
       </ScrollView>
 
       <Portal>
         <Dialog visible={confirmRemove} onDismiss={() => setConfirmRemove(false)}>
-          <Dialog.Title>Remover categoria?</Dialog.Title>
+          <Dialog.Title>{s.categories.removeTitle}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
-              Se a categoria já tiver lançamentos ou gastos fixos, ela será arquivada: some das opções, mas os
-              lançamentos antigos continuam com ela. Se não tiver nenhum, será excluída.
+              {s.categories.removeText}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmRemove(false)}>Cancelar</Button>
+            <Button onPress={() => setConfirmRemove(false)}>{s.common.cancel}</Button>
             <Button textColor={theme.colors.error} onPress={remove}>
-              Remover
+              {s.common.remove}
             </Button>
           </Dialog.Actions>
         </Dialog>

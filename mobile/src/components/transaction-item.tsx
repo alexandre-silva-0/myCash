@@ -3,17 +3,20 @@ import { StyleSheet, View } from "react-native";
 import { IconButton, Text, TouchableRipple } from "react-native-paper";
 
 import type { Category, Transaction } from "@/domain/types";
+import { useI18n, type I18n } from "@/i18n";
 import { moneyText } from "@/theme";
 import { useAppTheme } from "@/theme/use-app-theme";
-import { shortDate, todayIso } from "@/utils/dates";
-import { formatMoney } from "@/utils/format";
+import { todayIso } from "@/utils/dates";
 
 import { CategoryIcon } from "./category-icon";
 
-export function transactionTag(t: Transaction): string | null {
+/** Etiqueta curta: parcela "3/12", "Fixo"/"Mensal" ou horas "12h30 × R$ 50". */
+export function transactionTag(t: Transaction, { s, f }: I18n): string | null {
   if (t.installmentNumber && t.installmentTotal)
     return `${t.installmentNumber}/${t.installmentTotal}`;
-  if (t.recurringId) return t.type === "income" ? "Mensal" : "Fixo";
+  if (t.recurringId) return t.type === "income" ? s.item.monthly : s.item.fixed;
+  if (t.workedMinutes && t.hourlyRateCents)
+    return s.item.hours(f.hours(t.workedMinutes), f.money(t.hourlyRateCents));
   return null;
 }
 
@@ -32,10 +35,12 @@ export function TransactionItem({
   showDate?: boolean;
 }) {
   const theme = useAppTheme();
+  const i18n = useI18n();
+  const { s, f } = i18n;
   const income = t.type === "income";
-  const tag = transactionTag(t);
+  const tag = transactionTag(t, i18n);
   const overdue = !t.paid && t.date < todayIso();
-  const pendingLabel = income ? "A receber" : overdue ? "Atrasado" : "A pagar";
+  const pendingLabel = income ? s.item.toReceive : overdue ? s.item.overdue : s.item.toPay;
 
   return (
     <View style={styles.outer}>
@@ -57,8 +62,8 @@ export function TransactionItem({
                 style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}
               >
                 {[
-                  showDate ? shortDate(t.date) : null,
-                  category?.name ?? "Sem categoria",
+                  showDate ? f.shortDate(t.date) : null,
+                  category?.name ?? s.common.noCategory,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -72,6 +77,7 @@ export function TransactionItem({
                 >
                   <Text
                     variant="labelSmall"
+                    numberOfLines={1}
                     style={{ color: theme.colors.onSecondaryContainer }}
                   >
                     {tag}
@@ -92,7 +98,7 @@ export function TransactionItem({
               ]}
             >
               {income ? "+ " : "− "}
-              {formatMoney(t.amountCents)}
+              {f.money(t.amountCents)}
             </Text>
             {!t.paid && (
               <View style={styles.pending}>
@@ -135,8 +141,8 @@ export function TransactionItem({
           onPress={onTogglePaid}
           accessibilityLabel={
             t.paid
-              ? `Marcar como não ${income ? "recebido" : "pago"}`
-              : `Marcar como ${income ? "recebido" : "pago"}`
+              ? income ? s.item.markUnreceived : s.item.markUnpaid
+              : income ? s.item.markReceived : s.item.markPaid
           }
         />
       )}
@@ -158,7 +164,7 @@ const styles = StyleSheet.create({
   middle: { flex: 1, gap: 2 },
   title: { fontWeight: "500" },
   meta: { flexDirection: "row", alignItems: "center", gap: 6 },
-  tag: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  tag: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, flexShrink: 1 },
   right: { alignItems: "flex-end", gap: 2 },
   amount: { fontWeight: "700" },
   pending: { flexDirection: "row", alignItems: "center", gap: 3 },

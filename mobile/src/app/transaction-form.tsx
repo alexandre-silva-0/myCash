@@ -6,6 +6,7 @@ import {
   Button,
   Chip,
   Dialog,
+  HelperText,
   IconButton,
   Portal,
   SegmentedButtons,
@@ -19,6 +20,7 @@ import { BigAmountInput } from '@/components/big-amount-input';
 import { CategoryPicker } from '@/components/category-picker';
 import { DateInput } from '@/components/date-input';
 import { DescriptionInput } from '@/components/description-input';
+import { MoneyInput } from '@/components/money-input';
 import { QuickCategoryDialog } from '@/components/quick-category-dialog';
 import { listCategories } from '@/domain/categories';
 import { createRule, endRuleFrom } from '@/domain/recurring';
@@ -27,6 +29,7 @@ import {
   createInstallments,
   createSingle,
   deleteTransaction,
+  hourlyAmount,
   splitInstallments,
   updateTransaction,
   type EditScope,
@@ -35,17 +38,19 @@ import {
 import type { Category, EntryType, Transaction } from '@/domain/types';
 import { getRecord } from '@/db/repository';
 import { useLiveQuery } from '@/db/use-live-query';
+import { parseHours, useI18n, usePreferences } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { dayOf, monthOf, todayIso } from '@/utils/dates';
-import { formatMoney, formatMonth } from '@/utils/format';
 import { closeScreen } from '@/utils/navigation';
 
-type Mode = 'single' | 'installments' | 'recurring';
+type Mode = 'single' | 'installments' | 'recurring' | 'hourly';
 
 const INSTALLMENT_SHORTCUTS = [2, 3, 6, 10, 12];
 
 export default function TransactionFormScreen() {
   const theme = useAppTheme();
+  const { s, f, lang } = useI18n();
+  const { prefs } = usePreferences();
   const params = useLocalSearchParams<{ id?: string; type?: EntryType; date?: string }>();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [tx, setTx] = useState<Transaction | null>(null);
@@ -61,6 +66,9 @@ export default function TransactionFormScreen() {
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
   const [installments, setInstallments] = useState(2);
+  // Receita por hora: horas digitadas ("12h30") e valor da hora (padrão: o dos Ajustes).
+  const [hoursText, setHoursText] = useState('');
+  const [rateCents, setRateCents] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [askScope, setAskScope] = useState<null | 'save' | 'delete'>(null);
@@ -82,6 +90,12 @@ export default function TransactionFormScreen() {
         setPaid(t.paid);
         setNotes(t.notes ?? '');
         setShowNotes(!!t.notes);
+        if (t.workedMinutes && t.hourlyRateCents) {
+          const h = Math.floor(t.workedMinutes / 60);
+          const m = t.workedMinutes % 60;
+          setHoursText(m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`);
+          setRateCents(t.hourlyRateCents);
+        }
       }
       setLoaded(true);
     });
@@ -95,8 +109,8 @@ export default function TransactionFormScreen() {
     () =>
       allCategories
         .filter((c) => c.type === type && (!c.archived || c.id === categoryId))
-        .sort((a, b) => (usage?.get(b.id) ?? 0) - (usage?.get(a.id) ?? 0) || a.name.localeCompare(b.name, 'pt-BR')),
-    [allCategories, type, categoryId, usage],
+        .sort((a, b) => (usage?.get(b.id) ?? 0) - (usage?.get(a.id) ?? 0) || a.name.localeCompare(b.name, f.locale)),
+    [allCategories, type, categoryId, usage, f.locale],
   );
 
   const income = type === 'income';
@@ -104,34 +118,45 @@ export default function TransactionFormScreen() {
   const onAccent = theme.dark ? theme.colors.background : '#FFFFFF';
   const isInstallment = !!tx?.installmentGroupId;
   const isRecurring = !!tx?.recurringId;
+  const hourly = income && (tx ? !!tx.workedMinutes : mode === 'hourly');
+  const rate = rateCents ?? prefs?.hourlyRateCents ?? 0;
+  const minutes = parseHours(hoursText);
+  const hourlyTotal = minutes && rate > 0 ? hourlyAmount(minutes, rate) : 0;
+  const shownCents = hourly ? hourlyTotal : cents;
   const clearError = (k: string) => setErrors((e) => (e[k] ? { ...e, [k]: '' } : e));
 
   function changeType(t: EntryType) {
     setType(t);
     setCategoryId(null);
     if (t === 'income' && mode === 'installments') setMode('single');
+    if (t === 'expense' && mode === 'hourly') setMode('single');
   }
 
   function validate(): EntryInput | null {
     const e: Record<string, string> = {};
-    if (cents <= 0) e.amount = 'Informe o valor';
-    if (!description.trim()) e.description = 'Informe a descrição';
-    if (!categoryId) e.category = 'Escolha uma categoria';
-    if (!date) e.date = 'Informe uma data válida';
-    if (mode === 'installments' && (installments < 2 || installments > 48)) e.installments = 'De 2 a 48 parcelas';
+    if (hourly) {
+      if (!minutes) e.hours = s.form.hoursError;
+      if (rate <= 0) e.rate = s.form.hourlyRateError;
+    } else if (cents <= 0) e.amount = s.common.enterAmount;
+    if (!description.trim()) e.description = s.common.enterDescription;
+    if (!categoryId) e.category = s.common.chooseCategory;
+    if (!date) e.date = s.common.enterValidDate;
+    if (mode === 'installments' && (installments < 2 || installments > 48)) e.installments = s.form.installmentsRange;
     setErrors(e);
     if (Object.keys(e).length > 0) {
-      if (e.amount) scrollRef.current?.scrollTo({ y: 0, animated: true });
+      if (e.amount || e.hours) scrollRef.current?.scrollTo({ y: 0, animated: true });
       return null;
     }
     return {
       type,
       description: description.trim(),
-      amountCents: cents,
+      amountCents: hourly ? hourlyTotal : cents,
       categoryId,
       date: date!,
       paid,
       notes: notes.trim() || null,
+      workedMinutes: hourly ? minutes : null,
+      hourlyRateCents: hourly ? rate : null,
     };
   }
 
@@ -169,10 +194,11 @@ export default function TransactionFormScreen() {
         closeScreen();
         return;
       }
-      // "Adicionar e lançar outro": mantém tipo, data e forma; limpa o resto.
+      // "Adicionar e lançar outro": mantém tipo, data, forma e valor da hora; limpa o resto.
       setSavedCount((n) => n + 1);
-      setSnack(`${input.description} · ${formatMoney(input.amountCents)} adicionado`);
+      setSnack(s.form.added(input.description, f.money(input.amountCents)));
       setCents(0);
+      setHoursText('');
       setDescription('');
       setCategoryId(null);
       setNotes('');
@@ -194,7 +220,7 @@ export default function TransactionFormScreen() {
   }
 
   const parts = mode === 'installments' && cents > 0 ? splitInstallments(cents, installments) : null;
-  const title = tx ? 'Editar lançamento' : income ? 'Nova receita' : 'Nova despesa';
+  const title = tx ? s.form.editTitle : income ? s.home.newIncome : s.home.newExpense;
 
   if (!loaded) return <Stack.Screen options={{ title }} />;
 
@@ -209,14 +235,14 @@ export default function TransactionFormScreen() {
             buttons={[
               {
                 value: 'expense',
-                label: 'Despesa',
+                label: s.common.expense,
                 icon: 'arrow-down',
                 checkedColor: theme.finance.expense,
                 style: type === 'expense' ? { backgroundColor: theme.finance.expenseContainer } : undefined,
               },
               {
                 value: 'income',
-                label: 'Receita',
+                label: s.common.income,
                 icon: 'arrow-up',
                 checkedColor: theme.finance.income,
                 style: type === 'income' ? { backgroundColor: theme.finance.incomeContainer } : undefined,
@@ -230,14 +256,14 @@ export default function TransactionFormScreen() {
             <MaterialCommunityIcons name="repeat" size={20} color={theme.colors.onSecondaryContainer} />
             <View style={styles.flex}>
               <Text variant="bodyMedium" style={{ color: theme.colors.onSecondaryContainer }}>
-                {income ? 'Receita mensal' : 'Gasto fixo'}. As alterações aqui valem só para {formatMonth(tx.competenceMonth)}.
+                {s.form.recurringInfo(income ? s.form.monthlyIncome : s.form.fixedExpense, f.month(tx.competenceMonth))}
               </Text>
               <Button
                 compact
                 mode="text"
                 style={styles.infoBtn}
                 onPress={() => router.push({ pathname: '/recurring-form', params: { id: tx.recurringId! } })}>
-                Alterar todos os meses
+                {s.form.changeAllMonths}
               </Button>
             </View>
           </View>
@@ -246,23 +272,71 @@ export default function TransactionFormScreen() {
           <View style={[styles.info, { backgroundColor: theme.colors.secondaryContainer }]}>
             <MaterialCommunityIcons name="credit-card-clock-outline" size={20} color={theme.colors.onSecondaryContainer} />
             <Text variant="bodyMedium" style={[styles.flex, { color: theme.colors.onSecondaryContainer }]}>
-              Parcela {tx.installmentNumber} de {tx.installmentTotal}.
+              {s.form.installmentInfo(tx.installmentNumber!, tx.installmentTotal!)}
             </Text>
           </View>
         )}
 
         <BigAmountInput
-          key={savedCount}
-          label={mode === 'installments' ? 'Valor total da compra' : income ? 'Quanto entrou?' : 'Quanto custou?'}
-          cents={cents}
+          key={`${savedCount}-${lang}`}
+          label={mode === 'installments' ? s.form.totalAmount : income ? s.form.howMuchIn : s.form.howMuchCost}
+          cents={shownCents}
           onChange={(c) => {
             setCents(c);
             clearError('amount');
           }}
+          editable={!hourly}
           color={accent}
           error={errors.amount}
-          autoFocus={!tx}
+          autoFocus={!tx && !hourly}
         />
+
+        {hourly && (
+          <View style={[styles.box, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surface }]}>
+            <View style={styles.hourRow}>
+              <View style={styles.flex}>
+                <TextInput
+                  mode="outlined"
+                  label={s.form.hoursWorked}
+                  value={hoursText}
+                  placeholder={s.form.hoursPlaceholder}
+                  onChangeText={(t) => {
+                    setHoursText(t.slice(0, 8));
+                    clearError('hours');
+                  }}
+                  keyboardType="numbers-and-punctuation"
+                  left={<TextInput.Icon icon="clock-outline" />}
+                  error={!!errors.hours}
+                  autoFocus={!tx}
+                />
+              </View>
+              <View style={styles.flex}>
+                <MoneyInput
+                  label={s.form.hourlyRate}
+                  cents={rate}
+                  onChange={(c) => {
+                    setRateCents(c);
+                    clearError('rate');
+                  }}
+                  error={!!errors.rate}
+                />
+              </View>
+            </View>
+            <HelperText type={errors.hours || errors.rate ? 'error' : 'info'} style={styles.noPad}>
+              {errors.hours || errors.rate || s.form.hoursHelp}
+            </HelperText>
+            {minutes && rate > 0 ? (
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {s.form.hourlyTotal(f.hours(minutes), f.money(rate), f.money(hourlyTotal))}
+              </Text>
+            ) : null}
+            {prefs?.hourlyRateCents && rateCents === null ? (
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {s.form.hourlyFromSettings}
+              </Text>
+            ) : null}
+          </View>
+        )}
 
         <DescriptionInput
           type={type}
@@ -271,16 +345,16 @@ export default function TransactionFormScreen() {
             setDescription(t);
             clearError('description');
           }}
-          onPick={(s) => {
-            setDescription(s.description);
-            const cat = s.categoryId ? byId.get(s.categoryId) : undefined;
+          onPick={(sg) => {
+            setDescription(sg.description);
+            const cat = sg.categoryId ? byId.get(sg.categoryId) : undefined;
             if (cat && !cat.archived) setCategoryId(cat.id);
-            if (cents === 0) setCents(s.amountCents);
+            if (cents === 0 && !hourly) setCents(sg.amountCents);
             setErrors({});
           }}
           categories={byId}
           error={errors.description}
-          placeholder={income ? 'Ex.: Salário' : 'Ex.: Mercado'}
+          placeholder={income ? s.form.incomePlaceholder : s.form.expensePlaceholder}
         />
 
         <CategoryPicker
@@ -297,7 +371,7 @@ export default function TransactionFormScreen() {
         {!tx && (
           <View style={styles.gap}>
             <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-              {income ? 'Repetição' : 'Forma'}
+              {income ? s.form.repetition : s.form.paymentMode}
             </Text>
             <SegmentedButtons
               value={mode}
@@ -305,20 +379,20 @@ export default function TransactionFormScreen() {
               buttons={
                 income
                   ? [
-                      { value: 'single', label: 'Uma vez', icon: 'numeric-1-circle-outline' },
-                      { value: 'recurring', label: 'Todo mês', icon: 'repeat' },
+                      { value: 'single', label: s.form.once, icon: 'numeric-1-circle-outline' },
+                      { value: 'recurring', label: s.form.everyMonth, icon: 'repeat' },
+                      { value: 'hourly', label: s.form.hourly, icon: 'clock-outline' },
                     ]
                   : [
-                      { value: 'single', label: 'À vista', icon: 'numeric-1-circle-outline' },
-                      { value: 'installments', label: 'Parcelado', icon: 'credit-card-clock-outline' },
-                      { value: 'recurring', label: 'Fixo', icon: 'repeat' },
+                      { value: 'single', label: s.form.cash, icon: 'numeric-1-circle-outline' },
+                      { value: 'installments', label: s.form.installments, icon: 'credit-card-clock-outline' },
+                      { value: 'recurring', label: s.form.fixed, icon: 'repeat' },
                     ]
               }
             />
             {mode === 'recurring' && (
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {income ? 'A receita' : 'O gasto'} será lançad{income ? 'a' : 'o'} automaticamente todo dia{' '}
-                {date ? dayOf(date) : '—'}, a partir deste mês. Dá para alterar ou encerrar depois em Ajustes › Fixos do mês.
+                {s.form.recurringHint(income, date ? String(dayOf(date)) : '—')}
               </Text>
             )}
           </View>
@@ -328,14 +402,14 @@ export default function TransactionFormScreen() {
           <View style={[styles.box, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surface }]}>
             <View style={styles.stepper}>
               <Text variant="bodyLarge" style={styles.flex}>
-                Parcelas
+                {s.form.installmentCount}
               </Text>
               <IconButton
                 icon="minus"
                 mode="contained-tonal"
                 size={18}
                 onPress={() => setInstallments((n) => Math.max(2, n - 1))}
-                accessibilityLabel="Menos parcelas"
+                accessibilityLabel={s.form.fewerInstallments}
               />
               <Text variant="titleLarge" style={styles.count}>
                 {installments}
@@ -345,7 +419,7 @@ export default function TransactionFormScreen() {
                 mode="contained-tonal"
                 size={18}
                 onPress={() => setInstallments((n) => Math.min(48, n + 1))}
-                accessibilityLabel="Mais parcelas"
+                accessibilityLabel={s.form.moreInstallments}
               />
             </View>
             <View style={styles.chips}>
@@ -357,16 +431,18 @@ export default function TransactionFormScreen() {
             </View>
             {parts && (
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {installments}x de {formatMoney(parts[1]!)}
-                {parts[0] !== parts[1] ? ` (1ª parcela ${formatMoney(parts[0]!)})` : ''}, uma por mês a partir da data da
-                compra.
+                {s.form.installmentsSummary(
+                  installments,
+                  f.money(parts[1]!),
+                  parts[0] !== parts[1] ? f.money(parts[0]!) : null,
+                )}
               </Text>
             )}
           </View>
         )}
 
         <DateInput
-          label={mode === 'installments' ? 'Data da compra (1ª parcela)' : mode === 'recurring' ? 'Primeiro lançamento' : 'Data'}
+          label={mode === 'installments' ? s.form.purchaseDate : mode === 'recurring' ? s.form.firstEntry : s.common.date}
           value={date}
           onChange={(d) => {
             setDate(d);
@@ -377,10 +453,10 @@ export default function TransactionFormScreen() {
         <View style={[styles.box, styles.switchRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
           <MaterialCommunityIcons name={paid ? 'check-circle' : 'clock-outline'} size={22} color={paid ? accent : theme.finance.warning} />
           <View style={styles.flex}>
-            <Text variant="bodyLarge">{income ? 'Já recebido' : 'Já pago'}</Text>
+            <Text variant="bodyLarge">{income ? s.form.alreadyReceived : s.form.alreadyPaid}</Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              {paid ? 'Conta no saldo realizado' : income ? 'Fica como "a receber"' : 'Fica como "a pagar"'}
-              {mode === 'installments' && !tx ? ' (vale para a 1ª parcela)' : ''}
+              {paid ? s.form.countsRealized : income ? s.form.staysToReceive : s.form.staysToPay}
+              {mode === 'installments' && !tx ? s.form.firstInstallmentOnly : ''}
             </Text>
           </View>
           <Switch value={paid} onValueChange={setPaid} color={accent} />
@@ -389,7 +465,7 @@ export default function TransactionFormScreen() {
         {showNotes ? (
           <TextInput
             mode="outlined"
-            label="Observação"
+            label={s.form.notes}
             value={notes}
             onChangeText={setNotes}
             maxLength={500}
@@ -399,7 +475,7 @@ export default function TransactionFormScreen() {
           />
         ) : (
           <Button mode="text" icon="note-plus-outline" onPress={() => setShowNotes(true)} style={styles.left}>
-            Adicionar observação
+            {s.form.addNotes}
           </Button>
         )}
 
@@ -412,11 +488,11 @@ export default function TransactionFormScreen() {
           textColor={onAccent}
           style={styles.save}
           contentStyle={styles.saveContent}>
-          {tx ? 'Salvar alterações' : 'Adicionar'}
+          {tx ? s.form.saveChanges : s.form.add}
         </Button>
         {!tx && (
           <Button mode="outlined" icon="plus" onPress={() => save(undefined, true)} disabled={saving} textColor={accent}>
-            Adicionar e lançar outro
+            {s.form.addAnother}
           </Button>
         )}
         {tx && (
@@ -425,7 +501,7 @@ export default function TransactionFormScreen() {
             icon="delete-outline"
             textColor={theme.colors.error}
             onPress={() => (isInstallment || isRecurring ? setAskScope('delete') : setConfirmDelete(true))}>
-            Excluir
+            {s.common.delete}
           </Button>
         )}
       </ScrollView>
@@ -442,54 +518,56 @@ export default function TransactionFormScreen() {
         }}
       />
 
-      <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={2500} action={{ label: 'Fechar', onPress: closeScreen }}>
+      <Snackbar
+        visible={!!snack}
+        onDismiss={() => setSnack(null)}
+        duration={2500}
+        action={{ label: s.common.close, onPress: closeScreen }}>
         {snack}
       </Snackbar>
 
       <Portal>
         <Dialog visible={askScope === 'save'} onDismiss={() => setAskScope(null)} style={styles.dialog}>
-          <Dialog.Title>Aplicar a quais parcelas?</Dialog.Title>
+          <Dialog.Title>{s.form.applyToWhich}</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">
-              Descrição, valor, categoria e observação podem valer também para as próximas parcelas. A data muda só nesta.
-            </Text>
+            <Text variant="bodyMedium">{s.form.applyToWhichText}</Text>
           </Dialog.Content>
           <Dialog.Actions style={styles.column}>
-            <Button onPress={() => save('one')}>Só esta parcela</Button>
-            <Button onPress={() => save('following')}>Esta e as próximas</Button>
-            <Button onPress={() => setAskScope(null)}>Cancelar</Button>
+            <Button onPress={() => save('one')}>{s.form.onlyThisInstallment}</Button>
+            <Button onPress={() => save('following')}>{s.form.thisAndNext}</Button>
+            <Button onPress={() => setAskScope(null)}>{s.common.cancel}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={askScope === 'delete'} onDismiss={() => setAskScope(null)} style={styles.dialog}>
-          <Dialog.Title>Excluir</Dialog.Title>
+          <Dialog.Title>{s.common.delete}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
               {isRecurring
-                ? `Excluir só o lançamento de ${tx ? formatMonth(tx.competenceMonth) : ''} ou encerrar ${income ? 'a receita mensal' : 'o gasto fixo'} a partir deste mês?`
-                : 'Excluir só esta parcela ou também as próximas?'}
+                ? s.form.deleteRecurringText(tx ? f.month(tx.competenceMonth) : '', income)
+                : s.form.deleteInstallmentText}
             </Text>
           </Dialog.Content>
           <Dialog.Actions style={styles.column}>
             <Button textColor={theme.colors.error} onPress={() => remove('one')}>
-              {isRecurring ? 'Só este mês' : 'Só esta parcela'}
+              {isRecurring ? s.form.onlyThisMonth : s.form.onlyThisInstallment}
             </Button>
             <Button textColor={theme.colors.error} onPress={() => remove(isRecurring ? 'endRule' : 'following')}>
-              {isRecurring ? 'Encerrar a partir deste mês' : 'Esta e as próximas'}
+              {isRecurring ? s.form.endFromThisMonth : s.form.thisAndNext}
             </Button>
-            <Button onPress={() => setAskScope(null)}>Cancelar</Button>
+            <Button onPress={() => setAskScope(null)}>{s.common.cancel}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={confirmDelete} onDismiss={() => setConfirmDelete(false)} style={styles.dialog}>
-          <Dialog.Title>Excluir lançamento?</Dialog.Title>
+          <Dialog.Title>{s.form.deleteTitle}</Dialog.Title>
           <Dialog.Content>
-            <Text variant="bodyMedium">“{tx?.description}” será excluído em todos os aparelhos.</Text>
+            <Text variant="bodyMedium">{s.form.deleteText(tx?.description ?? '')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setConfirmDelete(false)}>Cancelar</Button>
+            <Button onPress={() => setConfirmDelete(false)}>{s.common.cancel}</Button>
             <Button textColor={theme.colors.error} onPress={() => remove('one')}>
-              Excluir
+              {s.common.delete}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -506,6 +584,8 @@ const styles = StyleSheet.create({
   info: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, alignItems: 'flex-start' },
   infoBtn: { alignSelf: 'flex-start', marginLeft: -8 },
   box: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
+  hourRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  noPad: { paddingHorizontal: 0 },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   count: { minWidth: 36, textAlign: 'center', fontWeight: '700' },

@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { formatMoney } from '@/utils/format';
 
 /**
  * Gráficos simples feitos com Views (funcionam no Android e na web, sem biblioteca).
@@ -21,14 +21,6 @@ export interface Column {
   label: string;
   /** Um valor por série (mesma ordem de `series`). */
   values: number[];
-}
-
-/** R$ 1,2 mil / R$ 15 mil: rótulo curto para o eixo. */
-export function compactMoney(cents: number): string {
-  const v = cents / 100;
-  if (v >= 1_000_000) return `R$ ${(v / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
-  if (v >= 1_000) return `R$ ${(v / 1_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
-  return `R$ ${Math.round(v)}`;
 }
 
 export function Legend({ series }: { series: Series[] }) {
@@ -63,7 +55,8 @@ export function ColumnChart({
   height?: number;
 }) {
   const theme = useAppTheme();
-  const totals = columns.map((c) => (mode === 'stacked' ? c.values.reduce((a, b) => a + b, 0) : Math.max(...c.values)));
+  const { f } = useI18n();
+  const totals =columns.map((c) => (mode === 'stacked' ? c.values.reduce((a, b) => a + b, 0) : Math.max(...c.values)));
   const max = Math.max(1, ...totals);
   const scale = (v: number) => (v <= 0 ? 0 : Math.max(2, (v / max) * height));
 
@@ -71,7 +64,7 @@ export function ColumnChart({
     <View>
       <View style={styles.axisRow}>
         <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-          {compactMoney(max)}
+          {f.moneyCompact(max)}
         </Text>
       </View>
       <View style={[styles.plot, { height }]}>
@@ -87,7 +80,7 @@ export function ColumnChart({
                 onPress={() => onSelect(c.key)}
                 onHoverIn={() => onSelect(c.key)}
                 accessibilityRole="button"
-                accessibilityLabel={`${c.label}: ${series.map((s, i) => `${s.label} ${formatMoney(c.values[i] ?? 0)}`).join(', ')}`}
+                accessibilityLabel={`${c.label}: ${series.map((s, i) => `${s.label} ${f.money(c.values[i] ?? 0)}`).join(', ')}`}
                 style={[styles.column, isSel && { backgroundColor: theme.colors.primary + '14' }]}>
                 {mode === 'grouped' ? (
                   <View style={styles.group}>

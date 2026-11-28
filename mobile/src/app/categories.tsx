@@ -8,10 +8,12 @@ import { CategoryIcon } from '@/components/category-icon';
 import { listCategories } from '@/domain/categories';
 import type { EntryType } from '@/domain/types';
 import { useLiveQuery } from '@/db/use-live-query';
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 export default function CategoriesScreen() {
   const theme = useAppTheme();
+  const { s } = useI18n();
   const insets = useSafeAreaInsets();
   const [type, setType] = useState<EntryType>('expense');
   const { data: all = [] } = useLiveQuery(() => listCategories(true), [], ['categories']);
@@ -26,8 +28,8 @@ export default function CategoriesScreen() {
           value={type}
           onValueChange={(v) => setType(v as EntryType)}
           buttons={[
-            { value: 'expense', label: 'Despesas', icon: 'arrow-down' },
-            { value: 'income', label: 'Receitas', icon: 'arrow-up' },
+            { value: 'expense', label: s.common.expenses, icon: 'arrow-down' },
+            { value: 'income', label: s.common.incomes, icon: 'arrow-up' },
           ]}
         />
 
@@ -48,14 +50,14 @@ export default function CategoriesScreen() {
             </View>
           ))}
           {active.length === 0 && (
-            <Text style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}>Nenhuma categoria.</Text>
+            <Text style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}>{s.categories.none}</Text>
           )}
         </View>
 
         {archived.length > 0 && (
           <>
             <Text variant="labelLarge" style={[styles.subheader, { color: theme.colors.onSurfaceVariant }]}>
-              Arquivadas
+              {s.categories.archived}
             </Text>
             <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
               {archived.map((c, i) => (
@@ -79,7 +81,7 @@ export default function CategoriesScreen() {
       </ScrollView>
       <FAB
         icon="plus"
-        label="Nova categoria"
+        label={s.categories.new}
         style={[styles.fab, { bottom: 16 + insets.bottom }]}
         onPress={() => router.push({ pathname: '/category-form', params: { type } })}
       />

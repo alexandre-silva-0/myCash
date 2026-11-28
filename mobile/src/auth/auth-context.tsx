@@ -2,6 +2,7 @@ import * as Device from 'expo-device';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ApiError, apiRequest, type RequestOptions } from '@/api/client';
+import { getCurrentLanguage } from '@/i18n/current';
 
 import { clearSession, loadSession, saveSession } from './session-storage';
 import type { AuthResponse, SessionTokens, User } from './types';
@@ -135,7 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await applyAuth(
           await apiRequest<AuthResponse>('/auth/register', {
             method: 'POST',
-            body: { name, email, password, deviceName: deviceName() },
+            // language: as categorias padrão são criadas no idioma do app.
+            body: { name, email, password, deviceName: deviceName(), language: getCurrentLanguage() },
           }),
         );
       },

@@ -1,11 +1,13 @@
 import { Badge, IconButton, useTheme } from 'react-native-paper';
 import { StyleSheet, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { syncNow, useSyncState } from '@/sync/sync-manager';
 
 /** Ícone no cabeçalho com o estado da sincronização. Tocar sincroniza agora. */
 export function SyncIndicator() {
   const theme = useTheme();
+  const { s } = useI18n();
   const { status, pending } = useSyncState();
 
   const icon =
@@ -22,14 +24,14 @@ export function SyncIndicator() {
   const color = status === 'error' ? theme.colors.error : theme.colors.onSurfaceVariant;
   const label =
     status === 'syncing'
-      ? 'Sincronizando'
+      ? s.sync.syncing
       : status === 'offline'
-        ? 'Sem conexão'
+        ? s.sync.offline
         : status === 'error'
-          ? 'Erro na sincronização'
+          ? s.sync.error
           : pending > 0
-            ? `${pending} alterações pendentes`
-            : 'Sincronizado';
+            ? s.sync.pending(pending)
+            : s.sync.synced;
 
   return (
     <View>
@@ -38,7 +40,7 @@ export function SyncIndicator() {
         iconColor={color}
         onPress={() => void syncNow()}
         disabled={status === 'syncing'}
-        accessibilityLabel={`${label}. Toque para sincronizar`}
+        accessibilityLabel={s.sync.tapToSync(label)}
       />
       {pending > 0 && status !== 'syncing' && (
         <Badge size={16} style={styles.badge}>

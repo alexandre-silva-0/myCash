@@ -139,4 +139,28 @@ export const migrations: Migration[] = [
     },
     down: async ({ context: qi }) => qi.dropTable('deleted_users'),
   },
+  {
+    // Receita por hora e preferências da conta (moeda, idioma, valor da hora, salário).
+    name: '005-preferences-hourly',
+    up: async ({ context: qi }) => {
+      await qi.addColumn('transactions', 'worked_minutes', { type: DataTypes.INTEGER, allowNull: true });
+      await qi.addColumn('transactions', 'hourly_rate_cents', { type: DataTypes.INTEGER, allowNull: true });
+      await qi.createTable('user_preferences', {
+        ...base(),
+        currency: { type: DataTypes.CHAR(3), allowNull: false },
+        language: { type: DataTypes.STRING(5), allowNull: true },
+        hourly_rate_cents: { type: DataTypes.INTEGER, allowNull: true },
+        salary_cents: { type: DataTypes.INTEGER, allowNull: true },
+        salary_day: { type: DataTypes.TINYINT, allowNull: true },
+        salary_rule_id: { type: DataTypes.CHAR(36), allowNull: true },
+        ...syncColumns(),
+      });
+      await qi.addIndex('user_preferences', ['user_id', 'server_version']);
+    },
+    down: async ({ context: qi }) => {
+      await qi.dropTable('user_preferences');
+      await qi.removeColumn('transactions', 'hourly_rate_cents');
+      await qi.removeColumn('transactions', 'worked_minutes');
+    },
+  },
 ];

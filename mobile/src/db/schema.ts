@@ -20,7 +20,14 @@ export interface TableDef {
   columns: Column[];
 }
 
-export type TableName = 'categories' | 'recurringRules' | 'transactions' | 'budgets' | 'goals' | 'goalContributions';
+export type TableName =
+  | 'categories'
+  | 'recurringRules'
+  | 'transactions'
+  | 'budgets'
+  | 'goals'
+  | 'goalContributions'
+  | 'preferences';
 
 const c = (name: string, type: ColumnType, nullable = false): Column => ({ name, type, nullable });
 
@@ -58,6 +65,8 @@ export const TABLES: TableDef[] = [
       c('installmentGroupId', 'text', true),
       c('installmentNumber', 'int', true),
       c('installmentTotal', 'int', true),
+      c('workedMinutes', 'int', true),
+      c('hourlyRateCents', 'int', true),
     ],
   },
   {
@@ -72,6 +81,18 @@ export const TABLES: TableDef[] = [
     name: 'goalContributions',
     columns: [c('goalId', 'text'), c('amountCents', 'int'), c('date', 'text'), c('note', 'text', true)],
   },
+  {
+    // Um registro por conta: moeda, idioma, valor da hora e salário.
+    name: 'preferences',
+    columns: [
+      c('currency', 'text'),
+      c('language', 'text', true),
+      c('hourlyRateCents', 'int', true),
+      c('salaryCents', 'int', true),
+      c('salaryDay', 'int', true),
+      c('salaryRuleId', 'text', true),
+    ],
+  },
 ];
 
 export const TABLE_BY_NAME = Object.fromEntries(TABLES.map((t) => [t.name, t])) as Record<TableName, TableDef>;
@@ -81,6 +102,20 @@ export const COMMON_COLUMNS = ['id', 'createdAt', 'updatedAt', 'deletedAt'] as c
 
 export function allColumns(t: TableDef): string[] {
   return [...COMMON_COLUMNS, ...t.columns.map((col) => col.name), 'serverVersion', 'dirty'];
+}
+
+/**
+ * O que entrou depois da v1 fica fora do CREATE da v1 e é criado pelas migrations
+ * seguintes; assim um banco novo e um antigo terminam iguais.
+ */
+const ADDED_AFTER_V1: Partial<Record<TableName, string[]>> = {
+  transactions: ['workedMinutes', 'hourlyRateCents'],
+};
+const TABLES_AFTER_V1: TableName[] = ['preferences'];
+
+function v1Def(t: TableDef): TableDef {
+  const added = ADDED_AFTER_V1[t.name] ?? [];
+  return { ...t, columns: t.columns.filter((col) => !added.includes(col.name)) };
 }
 
 function createTableSql(t: TableDef): string {
@@ -103,8 +138,14 @@ export const LOCAL_MIGRATIONS: string[] = [
   // v1
   [
     'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT);',
-    ...TABLES.map(createTableSql),
+    ...TABLES.filter((t) => !TABLES_AFTER_V1.includes(t.name)).map((t) => createTableSql(v1Def(t))),
     'CREATE INDEX IF NOT EXISTS transactions_month ON transactions (competenceMonth);',
     'CREATE INDEX IF NOT EXISTS transactions_recurring ON transactions (recurringId, competenceMonth);',
+  ].join('\n'),
+  // v2: receita por hora e preferências da conta
+  [
+    'ALTER TABLE transactions ADD COLUMN workedMinutes INTEGER;',
+    'ALTER TABLE transactions ADD COLUMN hourlyRateCents INTEGER;',
+    createTableSql(TABLE_BY_NAME.preferences),
   ].join('\n'),
 ];

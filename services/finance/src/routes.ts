@@ -2,6 +2,7 @@ import { getAuth, requireAuth, type AccessTokenVerifier } from '@mycash/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { parseLanguage } from './default-categories.js';
 import { Categories } from './sync/models.js';
 import { pullChanges, pushChanges } from './sync/service.js';
 import { SYNC_TABLES } from './sync/tables.js';
@@ -10,6 +11,8 @@ import { ensureSeeded, rejectDeletedUsers } from './sync/users.js';
 const MAX_PUSH_ROWS = 1000;
 
 const pushSchema = z.object({
+  /** Idioma do app: usado só para criar as categorias padrão na primeira sincronização. */
+  lang: z.string().max(5).optional(),
   changes: z
     .object(Object.fromEntries(SYNC_TABLES.map((t) => [t.key, z.array(z.unknown()).optional()])))
     .refine(
@@ -21,6 +24,7 @@ const pushSchema = z.object({
 const pullSchema = z.object({
   since: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(1000).default(500),
+  lang: z.string().max(5).optional(),
 });
 
 export function financeRouter(verifyAccessToken: AccessTokenVerifier): Router {
@@ -30,17 +34,17 @@ export function financeRouter(verifyAccessToken: AccessTokenVerifier): Router {
 
   /** App -> servidor: registros criados/alterados/excluídos no aparelho. */
   router.post('/sync/push', async (req, res) => {
-    const { changes } = pushSchema.parse(req.body);
+    const { changes, lang } = pushSchema.parse(req.body);
     const { userId } = getAuth(res);
-    await ensureSeeded(userId);
+    await ensureSeeded(userId, parseLanguage(lang));
     res.json(await pushChanges(userId, changes as Record<string, unknown[]>));
   });
 
   /** Servidor -> app: tudo que mudou depois da versão `since`. */
   router.get('/sync/pull', async (req, res) => {
-    const { since, limit } = pullSchema.parse(req.query);
+    const { since, limit, lang } = pullSchema.parse(req.query);
     const { userId } = getAuth(res);
-    await ensureSeeded(userId);
+    await ensureSeeded(userId, parseLanguage(lang));
     res.json(await pullChanges(userId, since, limit));
   });
 

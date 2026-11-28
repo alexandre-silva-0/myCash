@@ -97,6 +97,7 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 
 ### 3. Receitas
 - Receita avulsa ou recorrente mensal (ex.: salário todo dia 5).
+- **Por hora**: informa as horas trabalhadas (`12h30`, `12:30` ou `12,5`) e o valor = horas × valor da hora (o dos Ajustes, ou outro só naquele lançamento). O lançamento guarda os minutos e o valor da hora; a lista mostra "12h30 × R$ 50".
 
 ### 4. Gastos fixos (recorrentes)
 - Usuário cadastra uma regra: nome, categoria, valor, dia do vencimento, mês de início e (opcional) mês de fim.
@@ -126,7 +127,14 @@ Repositório: https://github.com/alexandre-silva-0/myCash.git
 ### 9. Aparência
 - Tema claro e escuro: segue o sistema, ou Claro/Escuro escolhido em Ajustes › Aparência (guardado no aparelho).
 - Paleta (`mobile/src/theme/index.ts`), estilo "papel e tinta" com cobalto: fundo claro papel quente `#F4F1EA` com cartões brancos e texto cor de tinta `#1B1A17`; escuro em grafite `#0E0F11` / `#17181B`. Primária cobalto `#2346D8` (escuro `#93A8FF`). Receitas verde `#0B7A50` (escuro `#47D79A`), despesas vermelho-tijolo `#BF2F28` (escuro `#FF8A7E`), pendências âmbar `#A35C00` (escuro `#F2B24A`). Cartão de saldo em tinta `#17171A` no claro e em cobalto `#1F3AB8` no escuro. Textos com contraste AA (4,5:1) conferido; valores em dinheiro com algarismos de largura fixa. Gráficos: receitas `#0D9488`, despesas `#E11D48`, fixos `#3B5BDB`, parcelas `#EA580C` (validados para daltonismo).
-- Valores formatados `R$ 1.234,56`; datas `dd/mm/aaaa`.
+- Valores e datas no formato do idioma e da moeda escolhidos (ver Preferências).
+
+### 10. Preferências da conta (Ajustes › Preferências)
+Guardadas na conta e sincronizadas entre aparelhos e o site (tabela `user_preferences`, um registro por usuário).
+- **Moeda**: uma por conta (BRL, USD, EUR, GBP, ARS, MXN, CLP, COP, PEN, PYG, UYU, JPY, CHF). Sem conversão: os valores já lançados aparecem na moeda nova (o app avisa). Valores continuam em "centavos" (×100); moedas sem centavos (JPY, PYG, CLP, COP) aceitam e mostram só inteiros.
+- **Idioma**: português, inglês e espanhol (`mobile/src/i18n`, um dicionário por idioma, tipado pelo português). No primeiro acesso usa o idioma do aparelho (PT/EN/ES; senão português). Datas e números seguem o idioma (`28/11/2026` ou `11/28/2026`). As categorias padrão são criadas no idioma de quem cria a conta (o app envia `language` no cadastro e `lang` na sincronização).
+- **Valor da hora**: usado na receita "Por hora".
+- **Salário**: valor líquido e dia do pagamento. Cria/atualiza a receita fixa "Salário" (do mês atual em diante); se já houver uma receita fixa com esse nome, oferece usar a mesma. Remover encerra a receita fixa a partir do mês atual.
 
 ## Modelo de dados (MySQL)
 
@@ -150,6 +158,8 @@ Toda tabela sincronizável tem: `id CHAR(36)`, `user_id`, `created_at`, `updated
 - **budgets**: category_id, amount_cents, month (nulo = vale para todos os meses; preenchido = só aquele mês)
 - **goals**: name, target_cents, deadline, color
 - **goal_contributions**: goal_id, amount_cents, date
+- **user_preferences**: currency (`BRL`...), language (`pt`/`en`/`es`, nulo = idioma do aparelho), hourly_rate_cents, salary_cents, salary_day, salary_rule_id. Id derivado do usuário (UUID v5), para dois aparelhos gravarem o mesmo registro.
+- Em **transactions**, receitas por hora preenchem também worked_minutes e hourly_rate_cents.
 
 ## Offline e sincronização
 

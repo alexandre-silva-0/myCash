@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { HelperText, Text } from 'react-native-paper';
 
 import type { Category } from '@/domain/types';
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 import { CategoryIcon } from './category-icon';
@@ -23,10 +24,11 @@ export function CategoryPicker({
   onCreateNew?: () => void;
 }) {
   const theme = useAppTheme();
+  const { s } = useI18n();
   return (
     <View style={styles.gap}>
       <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-        Categoria
+        {s.common.category}
       </Text>
       <View style={styles.grid}>
         {categories.map((c) => {
@@ -56,13 +58,13 @@ export function CategoryPicker({
           <Pressable
             onPress={onCreateNew}
             accessibilityRole="button"
-            accessibilityLabel="Criar nova categoria"
+            accessibilityLabel={s.categories.createNewA11y}
             style={[styles.item, styles.newItem, { borderColor: theme.colors.primary }]}>
             <View style={[styles.newIcon, { backgroundColor: theme.colors.primaryContainer }]}>
               <MaterialCommunityIcons name="plus" size={20} color={theme.colors.onPrimaryContainer} />
             </View>
             <Text variant="labelMedium" style={[styles.label, { color: theme.colors.primary }]}>
-              Nova
+              {s.categories.newShort}
             </Text>
           </Pressable>
         )}

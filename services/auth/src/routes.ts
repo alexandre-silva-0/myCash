@@ -15,19 +15,21 @@ const email = z.email('E-mail inválido').max(255).transform((s) => s.trim().toL
 const password = z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres').max(128);
 const deviceName = z.string().trim().max(100).optional();
 
-const registerSchema = z.object({ name: z.string().trim().min(1).max(100), email, password, deviceName });
+const language = z.enum(['pt', 'en', 'es']).optional();
+const registerSchema = z.object({ name: z.string().trim().min(1).max(100), email, password, deviceName, language });
+const googleSchema = z.object({ idToken: z.string().min(1), deviceName, language });
 const loginSchema = z.object({ email, password: z.string().min(1).max(128), deviceName });
-const googleSchema = z.object({ idToken: z.string().min(1), deviceName });
 const refreshSchema = z.object({ refreshToken: z.string().min(1).max(200) });
 
 async function createUser(
   data: { name: string; email: string; passwordHash: string | null; googleId: string | null },
   transaction: Transaction,
+  language?: string,
 ): Promise<User> {
   const user = await User.create({ id: randomUUID(), ...data }, { transaction });
   await enqueueEvent(
     'user.registered',
-    { userId: user.id, name: user.name, email: user.email, occurredAt: new Date().toISOString() },
+    { userId: user.id, name: user.name, email: user.email, language, occurredAt: new Date().toISOString() },
     transaction,
   );
   return user;
@@ -43,7 +45,7 @@ export function authRouter(verifyAccessToken: AccessTokenVerifier): Router {
     }
     const passwordHash = await hashPassword(body.password);
     const result = await sequelize.transaction(async (t) => {
-      const user = await createUser({ name: body.name, email: body.email, passwordHash, googleId: null }, t);
+      const user = await createUser({ name: body.name, email: body.email, passwordHash, googleId: null }, t, body.language);
       const session = await issueSession(user, body.deviceName ?? null, t);
       return { user: user.toPublic(), ...session };
     });
@@ -71,7 +73,11 @@ export function authRouter(verifyAccessToken: AccessTokenVerifier): Router {
         (await User.findOne({ where: { email: profile.email }, transaction: t }));
       let created = false;
       if (!user) {
-        user = await createUser({ name: profile.name, email: profile.email, passwordHash: null, googleId: profile.googleId }, t);
+        user = await createUser(
+          { name: profile.name, email: profile.email, passwordHash: null, googleId: profile.googleId },
+          t,
+          body.language,
+        );
         created = true;
       } else if (!user.googleId) {
         // Conta criada com e-mail e senha: vincula ao Google (e-mail verificado pelo Google).

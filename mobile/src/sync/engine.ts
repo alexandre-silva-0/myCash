@@ -2,6 +2,7 @@ import { getDb, getMeta, setMeta } from '@/db/database';
 import { emitDataChanged } from '@/db/events';
 import { fromSqlRow, toSqlValue } from '@/db/repository';
 import { TABLES, TABLE_BY_NAME, allColumns, type TableName } from '@/db/schema';
+import { getCurrentLanguage } from '@/i18n/current';
 
 type Row = Record<string, unknown>;
 
@@ -76,7 +77,12 @@ async function pushAll(request: AuthRequest): Promise<{ pushed: number; rejected
     }
     if (count === 0) break;
 
-    const res = await request<PushResponse>('/finance/sync/push', { method: 'POST', body: { changes }, timeoutMs: 30_000 });
+    // lang: o servidor cria as categorias padrão nesse idioma na primeira sincronização.
+    const res = await request<PushResponse>('/finance/sync/push', {
+      method: 'POST',
+      body: { changes, lang: getCurrentLanguage() },
+      timeoutMs: 30_000,
+    });
     const touched = new Set<TableName>();
 
     await db.withTransactionAsync(async () => {
@@ -119,7 +125,7 @@ async function pullAll(request: AuthRequest): Promise<number> {
   const touched = new Set<TableName>();
 
   for (;;) {
-    const res = await request<PullResponse>(`/finance/sync/pull?since=${since}&limit=${BATCH}`, { timeoutMs: 30_000 });
+    const res = await request<PullResponse>(`/finance/sync/pull?since=${since}&limit=${BATCH}&lang=${getCurrentLanguage()}`, { timeoutMs: 30_000 });
     await db.withTransactionAsync(async () => {
       for (const [table, rows] of Object.entries(res.changes)) {
         if (!isTable(table)) continue;

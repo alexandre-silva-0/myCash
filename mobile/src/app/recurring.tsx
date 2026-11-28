@@ -12,11 +12,13 @@ import type { Category, RecurringRule } from '@/domain/types';
 import { listRecords } from '@/db/repository';
 import { useLiveQuery } from '@/db/use-live-query';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { useI18n, usePreferences } from '@/i18n';
 import { currentMonth } from '@/utils/dates';
-import { formatMoney, formatMonth } from '@/utils/format';
 
 export default function RecurringScreen() {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
+  const { prefs } = usePreferences();
   const insets = useSafeAreaInsets();
   const { data: rules = [] } = useLiveQuery(
     () => listRecords<RecurringRule>('recurringRules', '1 = 1', [], 'type DESC, dayOfMonth, description COLLATE NOCASE'),
@@ -42,14 +44,15 @@ export default function RecurringScreen() {
           {list.map((r, i) => {
             const cat = r.categoryId ? byId.get(r.categoryId) : undefined;
             const status = !r.active
-              ? 'Pausado'
+              ? s.recurring.paused
               : r.startMonth > month
-                ? `Começa em ${formatMonth(r.startMonth)}`
+                ? s.recurring.startsIn(f.month(r.startMonth))
                 : r.endMonth && r.endMonth < month
-                  ? `Encerrado em ${formatMonth(r.endMonth)}`
+                  ? s.recurring.endedIn(f.month(r.endMonth))
                   : r.endMonth
-                    ? `Até ${formatMonth(r.endMonth)}`
+                    ? s.recurring.until(f.month(r.endMonth))
                     : null;
+            const salary = prefs?.salaryRuleId === r.id;
             return (
               <View key={r.id}>
                 {i > 0 && <Divider style={styles.divider} />}
@@ -61,15 +64,16 @@ export default function RecurringScreen() {
                         {r.description}
                       </Text>
                       <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        Todo dia {r.dayOfMonth}
+                        {s.recurring.everyDay(r.dayOfMonth)}
                         {cat ? ` · ${cat.name}` : ''}
                         {status ? ` · ${status}` : ''}
+                        {salary ? ` · ${s.recurring.salaryTag}` : ''}
                       </Text>
                     </View>
                     <Text
                       variant="titleSmall"
                       style={[styles.amount, { color: r.type === 'income' ? theme.finance.income : theme.colors.onSurface }]}>
-                      {formatMoney(r.amountCents)}
+                      {f.money(r.amountCents)}
                     </Text>
                   </View>
                 </TouchableRipple>
@@ -86,38 +90,38 @@ export default function RecurringScreen() {
         {rules.length === 0 ? (
           <EmptyState
             icon="repeat"
-            title="Nenhum fixo cadastrado"
-            description="Aluguel, assinaturas, salário... Cadastre uma vez e o MyCash lança todo mês para você."
+            title={s.recurring.emptyTitle}
+            description={s.recurring.emptyText}
           />
         ) : (
           <>
             <View style={styles.totals}>
               <View style={[styles.total, { backgroundColor: theme.finance.incomeContainer }]}>
                 <Text variant="labelMedium" style={{ color: theme.finance.income }}>
-                  Receitas fixas/mês
+                  {s.recurring.fixedIncomePerMonth}
                 </Text>
                 <Text variant="titleMedium" style={[styles.amount, { color: theme.finance.income }]}>
-                  {formatMoney(totalIncome)}
+                  {f.money(totalIncome)}
                 </Text>
               </View>
               <View style={[styles.total, { backgroundColor: theme.finance.expenseContainer }]}>
                 <Text variant="labelMedium" style={{ color: theme.finance.expense }}>
-                  Gastos fixos/mês
+                  {s.recurring.fixedExpensePerMonth}
                 </Text>
                 <Text variant="titleMedium" style={[styles.amount, { color: theme.finance.expense }]}>
-                  {formatMoney(totalExpense)}
+                  {f.money(totalExpense)}
                 </Text>
               </View>
             </View>
-            {renderGroup('Receitas mensais', current.filter((r) => r.type === 'income'))}
-            {renderGroup('Gastos fixos', current.filter((r) => r.type === 'expense'))}
-            {renderGroup('Encerrados e pausados', ended)}
+            {renderGroup(s.recurring.monthlyIncomes, current.filter((r) => r.type === 'income'))}
+            {renderGroup(s.recurring.fixedExpenses, current.filter((r) => r.type === 'expense'))}
+            {renderGroup(s.recurring.endedPaused, ended)}
           </>
         )}
       </ScrollView>
       <FAB
         icon="plus"
-        label="Novo fixo"
+        label={s.recurring.newFixed}
         style={[styles.fab, { bottom: 16 + insets.bottom }]}
         onPress={() => router.push('/recurring-form')}
       />

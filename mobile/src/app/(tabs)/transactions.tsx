@@ -16,14 +16,15 @@ import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
 import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { currentMonth, dayLabel, todayIso } from '@/utils/dates';
-import { formatMoney } from '@/utils/format';
+import { useI18n } from '@/i18n';
+import { currentMonth, todayIso, yesterdayIso } from '@/utils/dates';
 import { useLayout } from '@/utils/layout';
 
 type Filter = 'all' | 'income' | 'expense' | 'pending';
 
 export default function TransactionsScreen() {
   const theme = useAppTheme();
+  const { s, f } = useI18n();
   const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(currentMonth());
   const [filter, setFilter] = useState<Filter>('all');
@@ -72,27 +73,27 @@ export default function TransactionsScreen() {
           <View style={styles.header}>
             <MonthSwitcher month={month} onChange={setMonth} />
             <View style={styles.summary}>
-              <SummaryBox label="Receitas" value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
-              <SummaryBox label="Despesas" value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />
-              <SummaryBox label="Saldo" value={summary.income - summary.expense} color={theme.colors.onSurface} icon="scale-balance" />
+              <SummaryBox label={s.common.incomes} value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
+              <SummaryBox label={s.common.expenses} value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />
+              <SummaryBox label={s.common.balance} value={summary.income - summary.expense} color={theme.colors.onSurface} icon="scale-balance" />
             </View>
             <SegmentedButtons
               value={filter}
               onValueChange={(v) => setFilter(v as Filter)}
               density="small"
               buttons={[
-                { value: 'all', label: 'Todos' },
-                { value: 'income', label: 'Receitas' },
-                { value: 'expense', label: 'Despesas' },
-                { value: 'pending', label: 'Pendentes' },
+                { value: 'all', label: s.transactions.all },
+                { value: 'income', label: s.common.incomes },
+                { value: 'expense', label: s.common.expenses },
+                { value: 'pending', label: s.transactions.pending },
               ]}
             />
           </View>
         }
         renderSectionHeader={({ section }) => (
           <Text variant="labelLarge" style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-            {dayLabel(section.date)}
-            {section.date > todayIso() ? '  ·  previsto' : ''}
+            {f.dayLabel(section.date, todayIso(), yesterdayIso())}
+            {section.date > todayIso() ? `  ·  ${s.transactions.forecast}` : ''}
           </Text>
         )}
         renderItem={({ item, index, section }) => (
@@ -116,11 +117,11 @@ export default function TransactionsScreen() {
         ListEmptyComponent={
           <EmptyState
             icon="receipt-text-outline"
-            title={filter === 'all' ? 'Nenhum lançamento neste mês' : 'Nada por aqui'}
-            description={filter === 'all' ? 'Adicione receitas e despesas para acompanhar seu mês.' : 'Nenhum lançamento com esse filtro.'}>
+            title={filter === 'all' ? s.transactions.emptyTitle : s.transactions.emptyFilteredTitle}
+            description={filter === 'all' ? s.transactions.emptyText : s.transactions.emptyFilteredText}>
             {filter === 'all' && (
               <Button mode="contained-tonal" icon="plus" onPress={newEntry} style={styles.emptyBtn}>
-                Adicionar lançamento
+                {s.transactions.add}
               </Button>
             )}
           </EmptyState>
@@ -133,7 +134,7 @@ export default function TransactionsScreen() {
           color={theme.colors.onPrimary}
           style={[styles.fab, { bottom: 16 + insets.bottom, backgroundColor: theme.colors.primary }]}
           onPress={newEntry}
-          accessibilityLabel="Novo lançamento"
+          accessibilityLabel={s.tabs.newEntry}
         />
       )}
     </View>
@@ -152,6 +153,7 @@ function SummaryBox({
   icon: 'arrow-top-right' | 'arrow-bottom-left' | 'scale-balance';
 }) {
   const theme = useAppTheme();
+  const { f } = useI18n();
   return (
     <View style={[styles.box, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
       <View style={styles.boxLabel}>
@@ -161,7 +163,7 @@ function SummaryBox({
         </Text>
       </View>
       <Text variant="titleSmall" numberOfLines={1} adjustsFontSizeToFit style={[styles.boxValue, moneyText, { color }]}>
-        {formatMoney(value)}
+        {f.money(value)}
       </Text>
     </View>
   );

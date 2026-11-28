@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Button, FAB, Text } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 import { BrandMark } from './brand-mark';
@@ -27,6 +28,7 @@ function initials(name: string) {
 export function SideNav({ state, descriptors, emitter, navigateToTab, insets, compact }: TabBarProps & { compact: boolean }) {
   const theme = useAppTheme();
   const { user } = useAuth();
+  const { s } = useI18n();
   const newEntry = () => router.push('/transaction-form');
 
   return (
@@ -58,11 +60,11 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, insets, co
           color={theme.colors.onPrimary}
           style={[styles.fab, { backgroundColor: theme.colors.primary }]}
           onPress={newEntry}
-          accessibilityLabel="Novo lançamento"
+          accessibilityLabel={s.tabs.newEntry}
         />
       ) : (
         <Button mode="contained" icon="plus" onPress={newEntry} contentStyle={styles.newBtn} style={styles.newBtnWrap}>
-          Novo lançamento
+          {s.tabs.newEntry}
         </Button>
       )}
 
@@ -98,7 +100,7 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, insets, co
           <Pressable
             onPress={() => router.navigate('/settings')}
             accessibilityRole="button"
-            accessibilityLabel={`Conta de ${user.name}. Abrir ajustes`}
+            accessibilityLabel={s.tabs.accountA11y(user.name)}
             style={[styles.user, compact && styles.center]}>
             <Avatar.Text size={32} label={initials(user.name)} />
             {!compact && (

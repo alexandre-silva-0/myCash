@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
+import { useI18n } from '@/i18n';
 import { CATEGORY_COLORS, CATEGORY_ICON_GROUPS } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 
@@ -23,6 +24,7 @@ export function CategoryStylePicker({
   compact?: boolean;
 }) {
   const theme = useAppTheme();
+  const { s } = useI18n();
   const cell = compact ? 38 : 44;
   // A cor atual aparece mesmo se não estiver na lista (categorias antigas ou padrão do servidor).
   const known = CATEGORY_COLORS.some((c) => c.toLowerCase() === color.toLowerCase());
@@ -30,14 +32,14 @@ export function CategoryStylePicker({
   return (
     <View style={styles.gap}>
       <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-        Cor
+        {s.categories.color}
       </Text>
       <View style={styles.wrap}>
         {colors.map((c) => (
           <Pressable
             key={c}
             onPress={() => onColor(c)}
-            accessibilityLabel={`Cor ${c}`}
+            accessibilityLabel={s.categories.colorA11y(c)}
             accessibilityState={{ selected: c === color }}
             style={[
               styles.swatch,
@@ -50,9 +52,9 @@ export function CategoryStylePicker({
       </View>
 
       {CATEGORY_ICON_GROUPS.map((g) => (
-        <View key={g.title} style={styles.gapSmall}>
+        <View key={g.key} style={styles.gapSmall}>
           <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-            {g.title}
+            {s.categories.iconGroups[g.key]}
           </Text>
           <View style={styles.wrap}>
             {g.icons.map((i) => {
@@ -61,7 +63,7 @@ export function CategoryStylePicker({
                 <Pressable
                   key={i}
                   onPress={() => onIcon(i)}
-                  accessibilityLabel={`Ícone ${i}`}
+                  accessibilityLabel={s.categories.iconA11y(i)}
                   accessibilityState={{ selected }}
                   style={[
                     styles.iconCell,

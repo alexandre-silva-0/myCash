@@ -2,12 +2,15 @@ import { useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { HelperText, Text } from 'react-native-paper';
 
+import { useI18n } from '@/i18n';
+import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { formatMoney } from '@/utils/format';
+
+import { digitsToCents } from './money-input';
 
 /**
  * Valor em destaque no topo do formulário. Digitar "1234" mostra "R$ 12,34"
- * (sempre centavos, sem precisar de vírgula). Teclado numérico.
+ * (centavos sem precisar de vírgula; em moedas sem centavos, "1234" = 1.234).
  */
 export function BigAmountInput({
   label,
@@ -16,6 +19,7 @@ export function BigAmountInput({
   color,
   error,
   autoFocus,
+  editable = true,
 }: {
   label: string;
   cents: number;
@@ -23,10 +27,13 @@ export function BigAmountInput({
   color: string;
   error?: string | null;
   autoFocus?: boolean;
+  /** false = só mostra o valor (ex.: calculado pelas horas). */
+  editable?: boolean;
 }) {
   const theme = useAppTheme();
+  const { f } = useI18n();
   const ref = useRef<ComponentRef<typeof TextInput>>(null);
-  const text = formatMoney(cents);
+  const text = f.money(cents);
 
   return (
     <Pressable onPress={() => ref.current?.focus()} style={styles.container} accessibilityLabel={label}>
@@ -37,14 +44,12 @@ export function BigAmountInput({
         <TextInput
           ref={ref}
           value={text}
-          onChangeText={(t) => {
-            const digits = t.replace(/\D/g, '').slice(0, 11);
-            onChange(digits ? Number(digits) : 0);
-          }}
+          editable={editable}
+          onChangeText={(t) => onChange(digitsToCents(t, f.digits))}
           keyboardType="number-pad"
           autoFocus={autoFocus}
           selection={{ start: text.length, end: text.length }}
-          style={[styles.input, { color: cents > 0 ? color : theme.colors.onSurfaceVariant }]}
+          style={[styles.input, moneyText, { color: cents > 0 ? color : theme.colors.onSurfaceVariant }]}
           accessibilityLabel={label}
           selectTextOnFocus={false}
         />

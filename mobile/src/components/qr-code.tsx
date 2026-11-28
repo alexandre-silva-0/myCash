@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
  * QR code desenhado com Views (sem SVG nem canvas). Sempre preto no branco, com margem
  * branca, para qualquer câmera ler, inclusive no tema escuro.
  */
-export function QrCode({ value, size = 168 }: { value: string; size?: number }) {
+export function QrCode({ value, size = 168, label }: { value: string; size?: number; label?: string }) {
   const { count, rows } = useMemo(() => {
     const { modules } = create(value, { errorCorrectionLevel: 'M' });
     const n = modules.size;
@@ -27,7 +27,7 @@ export function QrCode({ value, size = 168 }: { value: string; size?: number }) 
     <View
       style={[styles.box, { padding: pad, width: cell * count + pad * 2 }]}
       accessibilityRole="image"
-      accessibilityLabel={`QR code para ${value}`}>
+      accessibilityLabel={label ?? value}>
       {rows.map((row, y) => (
         <View key={y} style={styles.row}>
           {row.map((on, x) => (

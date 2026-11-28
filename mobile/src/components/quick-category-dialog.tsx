@@ -5,6 +5,7 @@ import { Button, Dialog, HelperText, Portal, Text, TextInput } from 'react-nativ
 import { createCategory } from '@/domain/categories';
 import { suggestColor, suggestIcon } from '@/domain/category-suggest';
 import type { Category, EntryType } from '@/domain/types';
+import { useI18n } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 import { CategoryIcon } from './category-icon';
@@ -32,6 +33,7 @@ export function QuickCategoryDialog({
   onCreated: (c: Category) => void;
 }) {
   const theme = useAppTheme();
+  const { s } = useI18n();
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(() => suggestColor(usedColors));
   const [icon, setIcon] = useState(DEFAULT_ICON);
@@ -63,7 +65,7 @@ export function QuickCategoryDialog({
   async function save() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Informe o nome');
+      setError(s.common.enterName);
       return;
     }
     setSaving(true);
@@ -78,7 +80,7 @@ export function QuickCategoryDialog({
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
-        <Dialog.Title>Nova categoria de {type === 'income' ? 'receita' : 'despesa'}</Dialog.Title>
+        <Dialog.Title>{s.categories.quickTitle(type === 'income')}</Dialog.Title>
         <Dialog.ScrollArea style={styles.scrollArea}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.nameRow}>
@@ -86,11 +88,11 @@ export function QuickCategoryDialog({
               <View style={styles.flex}>
                 <TextInput
                   mode="outlined"
-                  label="Nome"
+                  label={s.common.name}
                   value={name}
                   maxLength={60}
                   autoFocus
-                  placeholder={type === 'income' ? 'Ex.: Aluguel recebido' : 'Ex.: Academia'}
+                  placeholder={type === 'income' ? s.categories.quickIncomePlaceholder : s.categories.quickExpensePlaceholder}
                   onChangeText={changeName}
                   onSubmitEditing={save}
                   error={!!error}
@@ -111,20 +113,20 @@ export function QuickCategoryDialog({
               />
             ) : (
               <Button mode="text" icon="palette-outline" onPress={() => setShowStyle(true)} style={styles.left}>
-                Escolher cor e ícone
+                {s.categories.chooseStyle}
               </Button>
             )}
             {!showStyle && (
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                O ícone é sugerido pelo nome. Dá para mudar depois em Ajustes › Categorias.
+                {s.categories.styleHint}
               </Text>
             )}
           </ScrollView>
         </Dialog.ScrollArea>
         <Dialog.Actions>
-          <Button onPress={onDismiss}>Cancelar</Button>
+          <Button onPress={onDismiss}>{s.common.cancel}</Button>
           <Button mode="contained" onPress={save} loading={saving} disabled={saving}>
-            Criar
+            {s.common.create}
           </Button>
         </Dialog.Actions>
       </Dialog>
