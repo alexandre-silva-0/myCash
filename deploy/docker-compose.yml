@@ -141,9 +141,23 @@ services:
       retries: 5
       start_period: 10s
 
-  # Cloudflare Tunnel: publica o gateway em https://mycash.<seu-domínio> sem abrir porta no roteador.
+  # Site: versão web do app + API (/auth, /finance, /health repassados ao gateway),
+  # tudo no mesmo endereço. É para ele que o Cloudflare Tunnel aponta (http://web:80).
+  web:
+    build: { context: ../mobile }
+    image: mycash-web
+    restart: unless-stopped
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Cloudflare Tunnel: publica o site em https://mycash.<seu-domínio> sem abrir porta no roteador.
   # Ativado com COMPOSE_PROFILES=tunnel e CLOUDFLARE_TUNNEL_TOKEN no .env (ver README).
-  # O hostname público e o destino (http://gateway:3333) são configurados no painel da Cloudflare.
+  # O hostname público e o destino (http://web:80) são configurados no painel da Cloudflare.
   cloudflared:
     image: cloudflare/cloudflared:latest
     profiles: [tunnel]
@@ -152,7 +166,7 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
-      gateway: { condition: service_healthy }
+      web: { condition: service_healthy }
 
   backup:
     image: mysql:8.4

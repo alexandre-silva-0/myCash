@@ -12,6 +12,12 @@ services:
       # 127.0.0.1 = só o próprio servidor; 0.0.0.0 = toda a rede local
       - "${MYSQL_BIND:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
 
+  # Site na rede local (o banco local do app web só funciona em HTTPS ou em localhost,
+  # então pela rede use o endereço do túnel; aqui é útil para testar no próprio servidor).
+  web:
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+
   rabbitmq:
     ports:
       - "${RABBITMQ_BIND:-127.0.0.1}:${RABBITMQ_PORT:-5672}:5672"

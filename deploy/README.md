@@ -1,6 +1,6 @@
 # Deploy no home server
 
-Sobe todo o backend do MyCash com Docker: gateway, auth, finance, MySQL, RabbitMQ e um backup diário do banco.
+Sobe todo o MyCash com Docker: site (versão web do app), gateway, auth, finance, MySQL, RabbitMQ e um backup diário do banco.
 
 Requisitos no servidor: Docker com Compose v2, `git` e `openssl`.
 
@@ -69,6 +69,7 @@ docker compose -f docker-compose.yml -f docker-compose.expose.yml up -d
 ```
 
 - Portas e endereços vêm do `.env` (`MYSQL_PORT`, `RABBITMQ_PORT`, `RABBITMQ_ADMIN_PORT`, `MYSQL_BIND`, `RABBITMQ_BIND`). Troque as portas se já estiverem em uso.
+- O arquivo também publica o site em `http://localhost:8080` no próprio servidor (`WEB_PORT`), útil para testar sem o túnel.
 - Para acessar do Ghost: `MYSQL_BIND=0.0.0.0` e `RABBITMQ_BIND=0.0.0.0`. No Ghost, em `services/auth/.env` e `services/finance/.env`, aponte `DB_HOST` e o host do `RABBITMQ_URL` para o IP do servidor e use as senhas do `.env` do servidor.
 - Não deixe essas portas abertas para a internet: só na rede local.
 
@@ -76,7 +77,7 @@ Para voltar ao normal, rode `docker compose up -d` sem o arquivo extra.
 
 ## Acesso de fora de casa (Cloudflare Tunnel)
 
-O app acessa a API por `https://mycash.<seu-domínio>`. O container `cloudflared` cria um túnel de saída até a Cloudflare, então não é preciso abrir porta no roteador nem ter IP fixo, e o HTTPS fica por conta da Cloudflare.
+Em `https://mycash.<seu-domínio>` ficam o site (versão web do app) e a API, que o app Android usa. O container `web` (nginx) entrega as telas e repassa `/auth`, `/finance` e `/health` para o gateway. O container `cloudflared` cria um túnel de saída até a Cloudflare, então não é preciso abrir porta no roteador nem ter IP fixo, e o HTTPS fica por conta da Cloudflare.
 
 Requisito: o domínio precisa estar na sua conta Cloudflare (DNS gerenciado por ela).
 
@@ -88,9 +89,9 @@ Requisito: o domínio precisa estar na sua conta Cloudflare (DNS gerenciado por 
 4. Em **Public hostname** (ou **Published application routes**), adicione:
    - Subdomain: `mycash`
    - Domain: o seu domínio
-   - Service: tipo `HTTP`, URL `gateway:3333`
+   - Service: tipo `HTTP`, URL `web:80`
 
-   Use `gateway:3333`, e não `localhost:3333`: o `cloudflared` roda num container e chega no gateway pela rede interna do Docker.
+   Use `web:80`, e não `localhost`: o `cloudflared` roda num container e chega no site pela rede interna do Docker. Se o túnel já existia apontando para `gateway:3333`, edite a rota e troque para `web:80`; o app Android continua funcionando com o mesmo endereço.
 5. Salve. A Cloudflare cria sozinha o registro DNS `mycash.<seu-domínio>`.
 
 ### 2. Ativar no servidor
@@ -108,14 +109,17 @@ Depois:
 ```sh
 docker compose up -d
 docker compose logs cloudflared              # deve mostrar "Registered tunnel connection"
-curl https://mycash.<seu-domínio>/health     # de qualquer lugar
+curl https://mycash.<seu-domínio>/health     # de qualquer lugar; no navegador, a mesma URL abre o app
 ```
 
 No painel, o túnel deve aparecer como **Healthy**.
 
 ### 3. App
 
-Na build do app, use `EXPO_PUBLIC_API_URL=https://mycash.<seu-domínio>` (em `mobile/.env`).
+- **Navegador:** abra `https://mycash.<seu-domínio>`. A versão web é gerada a partir do código em `mobile/` a cada `docker compose up -d --build`.
+- **Android:** na build do app, use `EXPO_PUBLIC_API_URL=https://mycash.<seu-domínio>` (em `mobile/.env`).
+
+A versão web guarda os dados no navegador (banco local, funciona offline) e por isso só roda em HTTPS ou em `localhost`. Pelo IP da rede local (`http://192.168.x.x`) ela não abre: use o endereço do túnel.
 
 ### Cuidados
 

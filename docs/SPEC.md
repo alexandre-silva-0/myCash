@@ -183,7 +183,7 @@ Rotas protegidas exigem `Authorization: Bearer <access token>`. CRUD é feito no
 ## Ambientes
 
 - **Desenvolvimento (Ghost):** `docker compose up -d` sobe MySQL e RabbitMQ; `npm run dev` na raiz sobe gateway, auth e finance; `npx expo start` no `mobile`. O celular acessa o gateway pelo IP da rede local (porta 3333).
-- **Produção (home server):** [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) com gateway, auth, finance, MySQL, RabbitMQ e backup diário; só o gateway exposto. Passo a passo em [`deploy/README.md`](../deploy/README.md). Também permite subir só MySQL + RabbitMQ no servidor para desenvolver no Ghost. Acesso de fora de casa por Cloudflare Tunnel: o serviço `cloudflared` (perfil `tunnel`) publica o gateway em `https://mycash.<domínio>`, sem abrir porta no roteador.
+- **Produção (home server):** [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) com gateway, auth, finance, MySQL, RabbitMQ e backup diário; só o gateway exposto. Passo a passo em [`deploy/README.md`](../deploy/README.md). Também permite subir só MySQL + RabbitMQ no servidor para desenvolver no Ghost. Acesso de fora de casa por Cloudflare Tunnel: o serviço `cloudflared` (perfil `tunnel`) publica em `https://mycash.<domínio>`, sem abrir porta no roteador, o serviço `web`: nginx com a versão web do app (`expo export`, imagem em `mobile/Dockerfile`) que repassa `/auth`, `/finance` e `/health` ao gateway. Site e API ficam no mesmo endereço.
 
 ### Observações sobre Android
 - Login com Google usa `@react-native-google-signin/google-signin`, que **não roda no Expo Go**: o app passa a usar *development build* (EAS Build na nuvem, ou Android Studio instalado no Ghost para build local).
