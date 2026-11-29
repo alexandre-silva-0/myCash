@@ -244,6 +244,15 @@ export const es: Dict = {
     fixed: 'Fijo',
     recurringHint: (income: boolean, day: string) =>
       `${income ? 'El ingreso se registrará' : 'El gasto se registrará'} automáticamente cada día ${day}, a partir de este mes. Puedes cambiarlo o terminarlo después en Ajustes › Fijos del mes.`,
+    repeatFor: '¿Repetir por cuánto tiempo?',
+    noEnd: 'Sin fin',
+    monthsCount: (n: number) => `${n} ${n === 1 ? 'mes' : 'meses'}`,
+    repeatMonths: 'Meses',
+    fewerMonths: 'Menos meses',
+    moreMonths: 'Más meses',
+    repeatRange: (max: number) => `De 2 a ${max} meses`,
+    repeatSummary: (income: boolean, n: number, day: string, first: string, last: string) =>
+      `${income ? 'El ingreso se registrará' : 'El gasto se registrará'} cada día ${day} durante ${n} meses, de ${first} a ${last}. Puedes cambiarlo después en Ajustes › Fijos del mes.`,
     installmentCount: 'Cuotas',
     fewerInstallments: 'Menos cuotas',
     moreInstallments: 'Más cuotas',

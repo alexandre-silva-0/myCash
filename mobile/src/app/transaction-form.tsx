@@ -40,12 +40,14 @@ import { getRecord } from '@/db/repository';
 import { useLiveQuery } from '@/db/use-live-query';
 import { parseHours, useI18n, usePreferences } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { dayOf, monthOf, todayIso } from '@/utils/dates';
+import { addMonths, dayOf, monthOf, todayIso } from '@/utils/dates';
 import { closeScreen } from '@/utils/navigation';
 
 type Mode = 'single' | 'installments' | 'recurring' | 'hourly';
 
 const INSTALLMENT_SHORTCUTS = [2, 3, 6, 10, 12];
+const REPEAT_SHORTCUTS = [3, 5, 6, 12];
+const MAX_REPEAT_MONTHS = 120;
 
 export default function TransactionFormScreen() {
   const theme = useAppTheme();
@@ -66,6 +68,8 @@ export default function TransactionFormScreen() {
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
   const [installments, setInstallments] = useState(2);
+  // Recorrente: null = sem data para acabar; N = repete por N meses (ex.: seguro-desemprego 5x).
+  const [repeatMonths, setRepeatMonths] = useState<number | null>(null);
   // Receita por hora: horas digitadas ("12h30") e valor da hora (padrão: o dos Ajustes).
   const [hoursText, setHoursText] = useState('');
   const [rateCents, setRateCents] = useState<number | null>(null);
@@ -116,6 +120,9 @@ export default function TransactionFormScreen() {
   const income = type === 'income';
   const accent = income ? theme.finance.income : theme.finance.expense;
   const onAccent = theme.dark ? theme.colors.background : '#FFFFFF';
+  // Chip escolhido com a cor da receita/despesa (o padrão do tema quase não difere do não escolhido).
+  const chipStyle = (on: boolean) =>
+    on ? { backgroundColor: income ? theme.finance.incomeContainer : theme.finance.expenseContainer } : undefined;
   const isInstallment = !!tx?.installmentGroupId;
   const isRecurring = !!tx?.recurringId;
   const hourly = income && (tx ? !!tx.workedMinutes : mode === 'hourly');
@@ -142,6 +149,8 @@ export default function TransactionFormScreen() {
     if (!categoryId) e.category = s.common.chooseCategory;
     if (!date) e.date = s.common.enterValidDate;
     if (mode === 'installments' && (installments < 2 || installments > 48)) e.installments = s.form.installmentsRange;
+    if (mode === 'recurring' && repeatMonths !== null && (repeatMonths < 2 || repeatMonths > MAX_REPEAT_MONTHS))
+      e.repeat = s.form.repeatRange(MAX_REPEAT_MONTHS);
     setErrors(e);
     if (Object.keys(e).length > 0) {
       if (e.amount || e.hours) scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -172,7 +181,7 @@ export default function TransactionFormScreen() {
           categoryId: input.categoryId,
           dayOfMonth: dayOf(input.date),
           startMonth: monthOf(input.date),
-          endMonth: null,
+          endMonth: repeatMonths === null ? null : addMonths(monthOf(input.date), repeatMonths - 1),
         },
         { date: input.date, paid: input.paid, notes: input.notes },
       );
@@ -390,11 +399,86 @@ export default function TransactionFormScreen() {
                     ]
               }
             />
-            {mode === 'recurring' && (
+            {mode === 'recurring' && repeatMonths === null && (
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                 {s.form.recurringHint(income, date ? String(dayOf(date)) : '—')}
               </Text>
             )}
+          </View>
+        )}
+
+        {mode === 'recurring' && !tx && (
+          <View style={[styles.box, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surface }]}>
+            <Text variant="bodyLarge">{s.form.repeatFor}</Text>
+            <View style={styles.chips}>
+              <Chip
+                compact
+                selected={repeatMonths === null}
+                showSelectedCheck={false}
+                selectedColor={repeatMonths === null ? accent : undefined}
+                style={chipStyle(repeatMonths === null)}
+                icon="all-inclusive"
+                onPress={() => {
+                  setRepeatMonths(null);
+                  clearError('repeat');
+                }}>
+                {s.form.noEnd}
+              </Chip>
+              {REPEAT_SHORTCUTS.map((n) => (
+                <Chip
+                  key={n}
+                  compact
+                  selected={repeatMonths === n}
+                  showSelectedCheck={false}
+                  selectedColor={repeatMonths === n ? accent : undefined}
+                  style={chipStyle(repeatMonths === n)}
+                  onPress={() => {
+                    setRepeatMonths(n);
+                    clearError('repeat');
+                  }}>
+                  {s.form.monthsCount(n)}
+                </Chip>
+              ))}
+            </View>
+            {repeatMonths !== null && (
+              <View style={styles.stepper}>
+                <Text variant="bodyLarge" style={styles.flex}>
+                  {s.form.repeatMonths}
+                </Text>
+                <IconButton
+                  icon="minus"
+                  mode="contained-tonal"
+                  size={18}
+                  onPress={() => setRepeatMonths((n) => Math.max(2, (n ?? 2) - 1))}
+                  accessibilityLabel={s.form.fewerMonths}
+                />
+                <Text variant="titleLarge" style={styles.count}>
+                  {repeatMonths}
+                </Text>
+                <IconButton
+                  icon="plus"
+                  mode="contained-tonal"
+                  size={18}
+                  onPress={() => setRepeatMonths((n) => Math.min(MAX_REPEAT_MONTHS, (n ?? 2) + 1))}
+                  accessibilityLabel={s.form.moreMonths}
+                />
+              </View>
+            )}
+            {errors.repeat ? (
+              <HelperText type="error" style={styles.noPad}>
+                {errors.repeat}
+              </HelperText>
+            ) : repeatMonths !== null && date ? (
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {s.form.repeatSummary(
+                  income,
+                  repeatMonths,
+                  String(dayOf(date)),
+                  f.month(monthOf(date)),
+                  f.month(addMonths(monthOf(date), repeatMonths - 1)),
+                )}
+              </Text>
+            ) : null}
           </View>
         )}
 
@@ -424,7 +508,14 @@ export default function TransactionFormScreen() {
             </View>
             <View style={styles.chips}>
               {INSTALLMENT_SHORTCUTS.map((n) => (
-                <Chip key={n} compact selected={installments === n} showSelectedCheck={false} onPress={() => setInstallments(n)}>
+                <Chip
+                  key={n}
+                  compact
+                  selected={installments === n}
+                  showSelectedCheck={false}
+                  selectedColor={installments === n ? accent : undefined}
+                  style={chipStyle(installments === n)}
+                  onPress={() => setInstallments(n)}>
                   {n}x
                 </Chip>
               ))}

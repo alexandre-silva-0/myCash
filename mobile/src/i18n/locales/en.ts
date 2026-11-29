@@ -244,6 +244,15 @@ export const en: Dict = {
     fixed: 'Fixed',
     recurringHint: (income: boolean, day: string) =>
       `${income ? 'This income' : 'This expense'} will be added automatically on day ${day} of every month, starting this month. You can change or end it later in Settings › Monthly fixed items.`,
+    repeatFor: 'Repeat for how long?',
+    noEnd: 'No end',
+    monthsCount: (n: number) => `${n} ${plural(n, 'month', 'months')}`,
+    repeatMonths: 'Months',
+    fewerMonths: 'Fewer months',
+    moreMonths: 'More months',
+    repeatRange: (max: number) => `From 2 to ${max} months`,
+    repeatSummary: (income: boolean, n: number, day: string, first: string, last: string) =>
+      `${income ? 'This income' : 'This expense'} will be added on day ${day} for ${n} months, from ${first} to ${last}. You can change it later in Settings › Monthly fixed items.`,
     installmentCount: 'Installments',
     fewerInstallments: 'Fewer installments',
     moreInstallments: 'More installments',

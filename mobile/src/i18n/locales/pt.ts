@@ -248,6 +248,15 @@ export const pt = {
     fixed: 'Fixo',
     recurringHint: (income: boolean, day: string) =>
       `${income ? 'A receita será lançada' : 'O gasto será lançado'} automaticamente todo dia ${day}, a partir deste mês. Dá para alterar ou encerrar depois em Ajustes › Fixos do mês.`,
+    repeatFor: 'Repetir por quanto tempo?',
+    noEnd: 'Sem fim',
+    monthsCount: (n: number) => `${n} ${plural(n, 'mês', 'meses')}`,
+    repeatMonths: 'Meses',
+    fewerMonths: 'Menos meses',
+    moreMonths: 'Mais meses',
+    repeatRange: (max: number) => `De 2 a ${max} meses`,
+    repeatSummary: (income: boolean, n: number, day: string, first: string, last: string) =>
+      `${income ? 'A receita será lançada' : 'O gasto será lançado'} todo dia ${day} por ${n} meses, de ${first} a ${last}. Dá para alterar depois em Ajustes › Fixos do mês.`,
     installmentCount: 'Parcelas',
     fewerInstallments: 'Menos parcelas',
     moreInstallments: 'Mais parcelas',
