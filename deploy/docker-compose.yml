@@ -123,7 +123,8 @@ services:
       JWT_PUBLIC_KEY: /app/keys/jwt-public.pem
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
       AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
-      TRUST_PROXY: ${TRUST_PROXY:-0}
+      # 1 = o nginx do serviço web, sempre na frente do gateway, informa o IP real do cliente.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:
       - ./keys/jwt-public.pem:/app/keys/jwt-public.pem:ro
     # Sem porta publicada: o acesso de fora passa pelo serviço web (nginx), que repassa a API.

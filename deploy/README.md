@@ -91,7 +91,7 @@ Requisito: o domínio precisa estar na sua conta Cloudflare (DNS gerenciado por 
    - Service: tipo `HTTP`, URL `web:80`
 5. Salve. A Cloudflare cria sozinha o registro DNS `mycash.<seu-domínio>`.
 
-> **Já tem um `cloudflared` rodando no servidor** (instalado no sistema ou em outro container, servindo outros sites do domínio)? Não precisa criar outro túnel nem usar o container deste compose. Adicione a rota `mycash` no túnel que já existe com Service `HTTP` e URL `localhost:3333` (a porta publicada pelo container `web`; se esse `cloudflared` estiver num container fora da rede do host, use o IP do servidor na rede local, ex.: `192.168.1.10:3333`). Pule a etapa 2, mas defina `TRUST_PROXY=1` no `.env`.
+> **Já tem um `cloudflared` rodando no servidor** (instalado no sistema ou em outro container, servindo outros sites do domínio)? Não precisa criar outro túnel nem usar o container deste compose. Adicione a rota `mycash` no túnel que já existe com Service `HTTP` e URL `localhost:3333` (a porta publicada pelo container `web`; se esse `cloudflared` estiver num container fora da rede do host, use o IP do servidor na rede local, ex.: `192.168.1.10:3333`). Pule a etapa 2.
 >
 > `web:80` só funciona com o `cloudflared` deste compose, que está na mesma rede Docker. Com outro `cloudflared`, `web:80` dá **502 Bad Gateway**.
 
@@ -102,7 +102,6 @@ No `deploy/.env`:
 ```sh
 COMPOSE_PROFILES=tunnel
 CLOUDFLARE_TUNNEL_TOKEN=<token copiado>
-TRUST_PROXY=1
 ```
 
 Depois:
@@ -125,7 +124,7 @@ A versão web guarda os dados no navegador (banco local, funciona offline) e por
 ### Cuidados
 
 - **Não proteja esse hostname com Cloudflare Access** e não ative **Bot Fight Mode** ou **Under Attack Mode** nele. O app chama a API direto, sem navegador, e não consegue passar por login nem por desafio. A proteção fica no próprio gateway (login com token e limite de requisições por IP).
-- `TRUST_PROXY=1` faz o gateway usar o IP real do cliente que a Cloudflare repassa. Sem isso, o limite de tentativas de login trataria todos os usuários como um só IP.
+- O limite de tentativas de login conta por IP real do cliente: o nginx do serviço `web` repassa o `CF-Connecting-IP` da Cloudflare e o gateway confia nele com `TRUST_PROXY=1` (o padrão). Não use `TRUST_PROXY=0` no `.env`: com ele, todos os usuários contariam como um só IP.
 - Para aceitar acesso **só** pelo túnel, use `GATEWAY_BIND=127.0.0.1` no `.env`. A porta 3333 deixa de responder na rede local (com o `cloudflared` instalado no próprio servidor, `localhost:3333` continua funcionando).
 - Para desligar o túnel: `COMPOSE_PROFILES=` no `.env`, depois `docker compose up -d --remove-orphans`.
 
