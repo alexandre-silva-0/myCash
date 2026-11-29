@@ -155,8 +155,8 @@ O serviço `offsite` copia os backups para a pasta `MyCash-backups` do Google Dr
 **Configurar (uma vez).** É preciso um computador com navegador e o rclone (`winget install Rclone.Rclone` no Windows). No PowerShell desse computador:
 
 ```powershell
-$t = rclone authorize drive "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ=="
-($t | Select-String '^{').Line | ssh <usuario>@<servidor> "sh ~/projects/myCash/deploy/setup-offsite.sh"
+$t = rclone authorize drive "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ"
+$t | ssh <usuario>@<servidor> "sh ~/projects/myCash/deploy/setup-offsite.sh"
 ```
 
 1. O navegador abre: entre na conta Google e autorize o rclone. O escopo é `drive.file`, então o rclone só enxerga os arquivos que ele mesmo criou, e não o resto do seu Drive.

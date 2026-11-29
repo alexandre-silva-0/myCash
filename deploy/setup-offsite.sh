@@ -2,7 +2,7 @@
 # Configura a cópia dos backups no Google Drive, criptografada (rclone crypt).
 #
 # O token do Google vem do seu computador (que tem navegador), pela entrada padrão:
-#   rclone authorize drive "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ=="   (escopo drive.file)
+#   rclone authorize drive "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ"   (escopo drive.file)
 # Passo a passo no deploy/README.md, seção "Cópia fora do servidor".
 #
 # Cria em ./rclone/rclone.conf (fora do git):
@@ -21,7 +21,18 @@ if rclone listremotes 2>/dev/null | grep -qx 'mycash-offsite:'; then
   exit 1
 fi
 
-token=$(grep -o '{.*}' | head -n 1 || true)
+# Aceita a saída inteira do "rclone authorize": o token vem como JSON ({"access_token":...})
+# ou, nas versões novas do rclone, como um bloco base64 de {"token":"<json escapado>"}.
+input=$(tr -d '\r')
+token=$(printf '%s\n' "$input" | grep -o '{.*access_token.*}' | head -n 1 || true)
+if [ -z "$token" ]; then
+  blob=$(printf '%s\n' "$input" | grep -E '^[A-Za-z0-9+/_=-]{40,}$' | head -n 1 || true)
+  if [ -n "$blob" ]; then
+    b=$(printf '%s' "$blob" | tr -d '=' | tr '_-' '/+')
+    case $((${#b} % 4)) in 2) b="$b==" ;; 3) b="$b=" ;; esac
+    token=$(printf '%s' "$b" | base64 -d 2>/dev/null | sed -n 's/^{"token":"\(.*\)"}$/\1/p' | sed 's/\\"/"/g' || true)
+  fi
+fi
 case "$token" in
   *access_token*) ;;
   *) echo "Não recebi o token do Google na entrada padrão (veja o README)." >&2; exit 1 ;;
