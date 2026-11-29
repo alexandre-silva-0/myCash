@@ -21,32 +21,54 @@ if rclone listremotes 2>/dev/null | grep -qx 'mycash-offsite:'; then
   exit 1
 fi
 
-# Aceita a saída inteira do "rclone authorize": o token vem como JSON ({"access_token":...})
-# ou, nas versões novas do rclone, como um bloco base64 de {"token":"<json escapado>"}.
-input=$(tr -d '\r')
-token=$(printf '%s\n' "$input" | grep -o '{.*access_token.*}' | head -n 1 || true)
-if [ -z "$token" ]; then
-  blob=$(printf '%s\n' "$input" | grep -E '^[A-Za-z0-9+/_=-]{40,}$' | head -n 1 || true)
-  if [ -n "$blob" ]; then
-    b=$(printf '%s' "$blob" | tr -d '=' | tr '_-' '/+')
-    case $((${#b} % 4)) in 2) b="$b==" ;; 3) b="$b=" ;; esac
-    token=$(printf '%s' "$b" | base64 -d 2>/dev/null | sed -n 's/^{"token":"\(.*\)"}$/\1/p' | sed 's/\\"/"/g' || true)
-  fi
-fi
-case "$token" in
-  *access_token*) ;;
-  *) echo "Não recebi o token do Google na entrada padrão (veja o README)." >&2; exit 1 ;;
-esac
+# Aceita a saída inteira do "rclone authorize" (com as linhas "Paste the following..."). O
+# token vem como JSON ({"access_token":...}) ou, nas versões novas do rclone, num bloco base64
+# de um JSON com "token" (e às vezes client_id/client_secret, que precisam ir junto: o refresh
+# token só vale para o mesmo client). O Python lê o JSON e grava a seção [gdrive], que é o
+# que o "rclone config" gravaria; assim nenhuma pergunta do assistente fica pendente.
+section=$(tr -d '\r' | python3 -c '
+import base64, json, re, sys
 
-# Escrito direto (é o que o "rclone config" gravaria): assim nenhuma pergunta interativa
-# do assistente de configuração do Drive fica pendente.
-cat >> "$RCLONE_CONFIG" <<EOF
-[gdrive]
-type = drive
-scope = drive.file
-token = $token
+def candidates(line):
+    if line.startswith("{"):
+        yield line
+    elif re.fullmatch(r"[A-Za-z0-9+/_=-]{40,}", line):
+        b = line.rstrip("=") + "=" * (-len(line.rstrip("=")) % 4)
+        for decode in (base64.urlsafe_b64decode, base64.b64decode):
+            try:
+                yield decode(b).decode()
+                break
+            except Exception:
+                pass
 
-EOF
+data = None
+for line in sys.stdin.read().splitlines():
+    for c in candidates(line.strip()):
+        try:
+            d = json.loads(c)
+        except Exception:
+            continue
+        if isinstance(d, dict):
+            data = d
+            break
+    if data:
+        break
+if not data:
+    sys.exit(1)
+tok = data.get("token", data if "access_token" in data else None)
+if isinstance(tok, dict):
+    tok = json.dumps(tok, separators=(",", ":"))
+if not tok or "access_token" not in tok:
+    sys.exit(1)
+print("[gdrive]")
+print("type = drive")
+print("scope = drive.file")
+for k in ("client_id", "client_secret"):
+    if data.get(k):
+        print(k + " = " + str(data[k]))
+print("token = " + tok)
+') || { echo "Não recebi o token do Google na entrada padrão (veja o README)." >&2; exit 1; }
+printf '%s\n\n' "$section" >> "$RCLONE_CONFIG"
 rclone mkdir gdrive:MyCash-backups
 
 pass1=$(openssl rand -base64 32 | tr -d '\n')
