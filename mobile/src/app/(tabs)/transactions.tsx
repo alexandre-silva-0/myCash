@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { Animated, SectionList, StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Divider, FAB, SegmentedButtons, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { useAppTheme } from '@/theme/use-app-theme';
 import { useI18n } from '@/i18n';
 import { currentMonth, todayIso, yesterdayIso } from '@/utils/dates';
 import { useLayout } from '@/utils/layout';
+import { useMonthSwipe } from '@/utils/month-swipe';
 
 type Filter = 'all' | 'income' | 'expense' | 'pending';
 
@@ -30,6 +31,8 @@ export default function TransactionsScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const { wide } = useLayout();
   const sync = useSyncState();
+  // Arrastar para os lados (inclusive em cima da lista) troca o mês.
+  const swipe = useMonthSwipe(setMonth);
 
   // Gera os fixos do mês aberto (e de novo quando a sincronização traz regras novas).
   useEffect(() => {
@@ -64,69 +67,71 @@ export default function TransactionsScreen() {
 
   return (
     <View style={styles.flex}>
-      <SectionList
-        sections={sections}
-        keyExtractor={(t) => t.id}
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={[styles.content, wide ? styles.contentWide : { paddingBottom: 96 + insets.bottom }]}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <MonthSwitcher month={month} onChange={setMonth} />
-            <View style={styles.summary}>
-              <SummaryBox label={s.common.incomes} value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
-              <SummaryBox label={s.common.expenses} value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />
-              <SummaryBox label={s.common.balance} value={summary.income - summary.expense} color={theme.colors.onSurface} icon="scale-balance" />
+      <Animated.View style={[styles.flex, swipe.style]} {...swipe.handlers}>
+        <SectionList
+          sections={sections}
+          keyExtractor={(t) => t.id}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={[styles.content, wide ? styles.contentWide : { paddingBottom: 96 + insets.bottom }]}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <MonthSwitcher month={month} onChange={setMonth} />
+              <View style={styles.summary}>
+                <SummaryBox label={s.common.incomes} value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
+                <SummaryBox label={s.common.expenses} value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />
+                <SummaryBox label={s.common.balance} value={summary.income - summary.expense} color={theme.colors.onSurface} icon="scale-balance" />
+              </View>
+              <SegmentedButtons
+                value={filter}
+                onValueChange={(v) => setFilter(v as Filter)}
+                density="small"
+                buttons={[
+                  { value: 'all', label: s.transactions.all },
+                  { value: 'income', label: s.common.incomes },
+                  { value: 'expense', label: s.common.expenses },
+                  { value: 'pending', label: s.transactions.pending },
+                ]}
+              />
             </View>
-            <SegmentedButtons
-              value={filter}
-              onValueChange={(v) => setFilter(v as Filter)}
-              density="small"
-              buttons={[
-                { value: 'all', label: s.transactions.all },
-                { value: 'income', label: s.common.incomes },
-                { value: 'expense', label: s.common.expenses },
-                { value: 'pending', label: s.transactions.pending },
-              ]}
-            />
-          </View>
-        }
-        renderSectionHeader={({ section }) => (
-          <Text variant="labelLarge" style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
-            {f.dayLabel(section.date, todayIso(), yesterdayIso())}
-            {section.date > todayIso() ? `  ·  ${s.transactions.forecast}` : ''}
-          </Text>
-        )}
-        renderItem={({ item, index, section }) => (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-              index === 0 && styles.cardTop,
-              index === section.data.length - 1 && styles.cardBottom,
-              index > 0 && styles.noTopBorder,
-            ]}>
-            {index > 0 && <Divider style={styles.divider} />}
-            <TransactionItem
-              transaction={item}
-              category={item.categoryId ? byId.get(item.categoryId) : undefined}
-              onPress={() => router.push({ pathname: '/transaction-form', params: { id: item.id } })}
-              onTogglePaid={() => void setPaid(item, !item.paid)}
-            />
-          </View>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            icon="receipt-text-outline"
-            title={filter === 'all' ? s.transactions.emptyTitle : s.transactions.emptyFilteredTitle}
-            description={filter === 'all' ? s.transactions.emptyText : s.transactions.emptyFilteredText}>
-            {filter === 'all' && (
-              <Button mode="contained-tonal" icon="plus" onPress={newEntry} style={styles.emptyBtn}>
-                {s.transactions.add}
-              </Button>
-            )}
-          </EmptyState>
-        }
-      />
+          }
+          renderSectionHeader={({ section }) => (
+            <Text variant="labelLarge" style={[styles.sectionTitle, { color: theme.colors.onSurfaceVariant }]}>
+              {f.dayLabel(section.date, todayIso(), yesterdayIso())}
+              {section.date > todayIso() ? `  ·  ${s.transactions.forecast}` : ''}
+            </Text>
+          )}
+          renderItem={({ item, index, section }) => (
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+                index === 0 && styles.cardTop,
+                index === section.data.length - 1 && styles.cardBottom,
+                index > 0 && styles.noTopBorder,
+              ]}>
+              {index > 0 && <Divider style={styles.divider} />}
+              <TransactionItem
+                transaction={item}
+                category={item.categoryId ? byId.get(item.categoryId) : undefined}
+                onPress={() => router.push({ pathname: '/transaction-form', params: { id: item.id } })}
+                onTogglePaid={() => void setPaid(item, !item.paid)}
+              />
+            </View>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="receipt-text-outline"
+              title={filter === 'all' ? s.transactions.emptyTitle : s.transactions.emptyFilteredTitle}
+              description={filter === 'all' ? s.transactions.emptyText : s.transactions.emptyFilteredText}>
+              {filter === 'all' && (
+                <Button mode="contained-tonal" icon="plus" onPress={newEntry} style={styles.emptyBtn}>
+                  {s.transactions.add}
+                </Button>
+              )}
+            </EmptyState>
+          }
+        />
+      </Animated.View>
       {/* No menu lateral já existe o botão "Novo lançamento". */}
       {!wide && (
         <FAB
