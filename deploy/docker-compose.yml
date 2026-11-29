@@ -187,6 +187,23 @@ services:
     depends_on:
       mysql: { condition: service_healthy }
 
+  # Cópia dos backups para o Google Drive, criptografada (rclone crypt). Configure uma vez com
+  # setup-offsite.sh (ver README, "Cópia fora do servidor"); até lá, só avisa no log.
+  offsite:
+    image: rclone/rclone:1.76.0
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/offsite.sh"]
+    # Mesmo usuário que roda o setup-offsite.sh (dono de ./rclone); o rclone atualiza o token ali.
+    user: "${OFFSITE_UID:-1000}:${OFFSITE_GID:-1000}"
+    environment:
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-90}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./backups:/backups:ro
+      - ./rclone:/config/rclone
+      - ../infra/mysql/offsite.sh:/offsite.sh:ro
+
 volumes:
   mysql-data:
   rabbitmq-data:

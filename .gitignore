@@ -11,3 +11,6 @@ backups/
 .idea/
 deploy/downloads/*
 !deploy/downloads/.gitkeep
+# Config do rclone (token do Google Drive e senhas da criptografia dos backups)
+deploy/rclone/*
+!deploy/rclone/.gitkeep

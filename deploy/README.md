@@ -148,7 +148,36 @@ O serviço `backup` gera `deploy/backups/mycash_auth_<data>.sql.gz` e `mycash_fi
 gunzip -c backups/mycash_finance_2026-11-27_0300.sql.gz | docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" mycash_finance'
 ```
 
-Copie a pasta `backups/` para outro disco ou para a nuvem periodicamente.
+### Cópia fora do servidor (Google Drive, criptografada)
+
+O serviço `offsite` copia os backups para a pasta `MyCash-backups` do Google Drive a cada 6 horas, criptografados com rclone crypt: no Drive, nomes e conteúdo ficam ilegíveis. As cópias ficam lá `OFFSITE_KEEP_DAYS` dias (padrão 90). Apagar um backup do servidor não apaga a cópia do Drive. Enquanto não for configurado, o serviço só avisa no log.
+
+**Configurar (uma vez).** É preciso um computador com navegador e o rclone (`winget install Rclone.Rclone` no Windows). No PowerShell desse computador:
+
+```powershell
+$t = rclone authorize drive "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ=="
+($t | Select-String '^{').Line | ssh <usuario>@<servidor> "sh ~/projects/myCash/deploy/setup-offsite.sh"
+```
+
+1. O navegador abre: entre na conta Google e autorize o rclone. O escopo é `drive.file`, então o rclone só enxerga os arquivos que ele mesmo criou, e não o resto do seu Drive.
+2. O `setup-offsite.sh` cria `deploy/rclone/rclone.conf` (fora do git), gera as duas senhas da criptografia, faz um teste de ida e volta e **mostra as senhas uma única vez**. Guarde-as num gerenciador de senhas: sem elas, o backup do Drive não restaura se o servidor for perdido.
+3. No servidor: `docker compose up -d offsite` e `docker compose logs offsite`. Deve aparecer `cópia ok`.
+
+**Restaurar do Drive com o servidor funcionando:**
+
+```sh
+RCLONE_CONFIG=rclone/rclone.conf rclone lsf mycash-offsite:                       # lista as cópias
+RCLONE_CONFIG=rclone/rclone.conf rclone copy mycash-offsite: restore/ --include 'mycash_finance_2026-11-28_*'
+```
+
+Depois restaure o arquivo de `restore/` com o comando `gunzip ... | docker compose exec -T mysql ...` acima.
+
+**Restaurar se o servidor foi perdido:** em qualquer máquina com rclone, crie o remoto do Drive com `rclone config` (tipo `drive`, escopo `drive.file`, entrando na mesma conta Google), depois recrie o crypt com as senhas guardadas:
+
+```sh
+rclone config create mycash-offsite crypt remote=gdrive:MyCash-backups   filename_encryption=standard directory_name_encryption=true   password='<password>' password2='<password2>' --obscure
+rclone copy mycash-offsite: restore/
+```
 
 ## Comandos úteis
 
