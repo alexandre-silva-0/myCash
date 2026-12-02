@@ -224,6 +224,15 @@ export const pt = {
     salaryLink: 'Usar a existente',
     salaryCreateNew: 'Criar outra',
     salaryRuleName: 'Salário',
+    closingDay: 'Dia de fechamento',
+    closingDayDesc: 'Para quem recebe por hora e fecha o mês em outro dia',
+    closingDaySummary: (day: number) => `Todo dia ${day} (receita por hora)`,
+    closingTitle: 'Dia de fechamento',
+    closingText:
+      'Para quem recebe por hora e fecha o mês num dia diferente do último. Receitas por hora com data depois do fechamento contam para o mês seguinte. As que você já lançou são reorganizadas.',
+    closingDayLabel: 'Dia do fechamento',
+    closingExample: (month: string, start: string, end: string) => `${month}: de ${start} a ${end}`,
+    closingClear: 'Usar o mês do calendário',
   },
 
   form: {
@@ -297,6 +306,7 @@ export const pt = {
     hourlyRateError: 'Informe o valor da hora',
     hourlyTotal: (hours: string, rate: string, total: string) => `${hours} × ${rate} = ${total}`,
     hourlyFromSettings: 'Valor da hora definido em Ajustes. Mudar aqui vale só para este lançamento.',
+    countsFor: (month: string, day: number) => `Conta para ${month} (fechamento dia ${day})`,
   },
 
   recurringForm: {

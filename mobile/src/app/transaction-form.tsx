@@ -40,7 +40,7 @@ import { getRecord } from '@/db/repository';
 import { useLiveQuery } from '@/db/use-live-query';
 import { parseHours, useI18n, usePreferences } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { addMonths, dayOf, monthOf, todayIso } from '@/utils/dates';
+import { addMonths, closingMonthOf, dayOf, monthOf, todayIso } from '@/utils/dates';
 import { closeScreen } from '@/utils/navigation';
 
 type Mode = 'single' | 'installments' | 'recurring' | 'hourly';
@@ -337,6 +337,11 @@ export default function TransactionFormScreen() {
             {minutes && rate > 0 ? (
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
                 {s.form.hourlyTotal(f.hours(minutes), f.money(rate), f.money(hourlyTotal))}
+              </Text>
+            ) : null}
+            {prefs?.closingDay && date ? (
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {s.form.countsFor(f.month(closingMonthOf(date, prefs.closingDay)), prefs.closingDay)}
               </Text>
             ) : null}
             {prefs?.hourlyRateCents && rateCents === null ? (

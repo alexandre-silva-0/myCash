@@ -11,8 +11,9 @@ import {
   updateRecord,
   type NewRecord,
 } from '@/db/repository';
-import { addMonths, currentMonth, dateInMonth, dayOf, monthOf } from '@/utils/dates';
+import { addMonths, closingMonthOf, currentMonth, dateInMonth, dayOf, monthOf } from '@/utils/dates';
 
+import { getPreferences } from './preferences';
 import type { EntryType, Transaction } from './types';
 
 export interface EntryInput {
@@ -44,12 +45,40 @@ export function recentTransactions(limit: number): Promise<Transaction[]> {
   return listRecords<Transaction>('transactions', `date <= date('now', 'localtime')`, [], `date DESC, createdAt DESC LIMIT ${limit}`);
 }
 
+/**
+ * Mês em que o lançamento conta. Receita por hora segue o dia de fechamento dos Ajustes
+ * (depois dele, vai para o mês seguinte); o resto, o mês da data.
+ */
+async function entryMonth(input: Pick<EntryInput, 'type' | 'date' | 'workedMinutes'>): Promise<string> {
+  if (input.type !== 'income' || !input.workedMinutes) return monthOf(input.date);
+  return closingMonthOf(input.date, (await getPreferences())?.closingDay ?? null);
+}
+
+/**
+ * Reorganiza as receitas por hora já lançadas depois de mudar o dia de fechamento.
+ * Devolve quantas mudaram de mês.
+ */
+export async function applyClosingDay(closingDay: number | null): Promise<number> {
+  const list = await listRecords<Transaction>('transactions', 'workedMinutes IS NOT NULL AND recurringId IS NULL', []);
+  let changed = 0;
+  await inTransaction(async () => {
+    for (const t of list) {
+      const month = closingMonthOf(t.date, closingDay);
+      if (month === t.competenceMonth) continue;
+      await updateRecord<Transaction>('transactions', t.id, { competenceMonth: month }, { silent: true });
+      changed++;
+    }
+  });
+  if (changed) notifyChanged(['transactions']);
+  return changed;
+}
+
 /** Receita avulsa ou gasto variável à vista. */
 export async function createSingle(input: EntryInput): Promise<void> {
   await insertRecord<Transaction>('transactions', {
     ...input,
     kind: input.type === 'income' ? 'income' : 'variable',
-    competenceMonth: monthOf(input.date),
+    competenceMonth: await entryMonth(input),
     recurringId: null,
     installmentGroupId: null,
     installmentNumber: null,
@@ -119,7 +148,7 @@ export async function updateTransaction(tx: Transaction, input: EntryInput, scop
     amountCents: input.amountCents,
     categoryId: input.categoryId,
     date: input.date,
-    competenceMonth: tx.recurringId ? tx.competenceMonth : monthOf(input.date),
+    competenceMonth: tx.recurringId ? tx.competenceMonth : await entryMonth({ ...input, type: tx.type }),
     paid: input.paid,
     notes: input.notes,
     workedMinutes: input.workedMinutes ?? null,

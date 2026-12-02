@@ -82,7 +82,7 @@ export const TABLES: TableDef[] = [
     columns: [c('goalId', 'text'), c('amountCents', 'int'), c('date', 'text'), c('note', 'text', true)],
   },
   {
-    // Um registro por conta: moeda, idioma, valor da hora e salário.
+    // Um registro por conta: moeda, idioma, valor da hora, salário e dia de fechamento.
     name: 'preferences',
     columns: [
       c('currency', 'text'),
@@ -91,6 +91,7 @@ export const TABLES: TableDef[] = [
       c('salaryCents', 'int', true),
       c('salaryDay', 'int', true),
       c('salaryRuleId', 'text', true),
+      c('closingDay', 'int', true),
     ],
   },
 ];
@@ -112,6 +113,8 @@ const ADDED_AFTER_V1: Partial<Record<TableName, string[]>> = {
   transactions: ['workedMinutes', 'hourlyRateCents'],
 };
 const TABLES_AFTER_V1: TableName[] = ['preferences'];
+/** Colunas de preferences criadas depois da v2 (a v2 cria a tabela sem elas). */
+const PREFERENCES_AFTER_V2 = ['closingDay'];
 
 function v1Def(t: TableDef): TableDef {
   const added = ADDED_AFTER_V1[t.name] ?? [];
@@ -146,6 +149,11 @@ export const LOCAL_MIGRATIONS: string[] = [
   [
     'ALTER TABLE transactions ADD COLUMN workedMinutes INTEGER;',
     'ALTER TABLE transactions ADD COLUMN hourlyRateCents INTEGER;',
-    createTableSql(TABLE_BY_NAME.preferences),
+    createTableSql({
+      ...TABLE_BY_NAME.preferences,
+      columns: TABLE_BY_NAME.preferences.columns.filter((col) => !PREFERENCES_AFTER_V2.includes(col.name)),
+    }),
   ].join('\n'),
+  // v3: dia de fechamento da receita por hora
+  'ALTER TABLE preferences ADD COLUMN closingDay INTEGER;',
 ];

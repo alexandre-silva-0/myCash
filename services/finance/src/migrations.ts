@@ -163,4 +163,12 @@ export const migrations: Migration[] = [
       await qi.removeColumn('transactions', 'worked_minutes');
     },
   },
+  {
+    // Dia de fechamento da receita por hora: depois dele, o lançamento conta para o mês seguinte.
+    name: '006-preferences-closing-day',
+    up: async ({ context: qi }) => {
+      await qi.addColumn('user_preferences', 'closing_day', { type: DataTypes.TINYINT, allowNull: true });
+    },
+    down: async ({ context: qi }) => qi.removeColumn('user_preferences', 'closing_day'),
+  },
 ];

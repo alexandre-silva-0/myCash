@@ -125,6 +125,7 @@ export const SYNC_TABLES: SyncTable[] = [
       salaryCents: { type: DataTypes.INTEGER, allowNull: true },
       salaryDay: { type: DataTypes.TINYINT, allowNull: true },
       salaryRuleId: { type: UUID, allowNull: true },
+      closingDay: { type: DataTypes.TINYINT, allowNull: true },
     },
     schema: z.object({
       currency: z.string().regex(/^[A-Z]{3}$/),
@@ -134,6 +135,9 @@ export const SYNC_TABLES: SyncTable[] = [
       salaryCents: cents.nullable(),
       salaryDay: z.number().int().min(1).max(31).nullable(),
       salaryRuleId: id.nullable(),
+      // Dia de fechamento da receita por hora (null = mês do calendário). Opcional:
+      // versões antigas do app não enviam.
+      closingDay: z.number().int().min(1).max(31).nullable().optional(),
     }),
     booleans: [],
   },

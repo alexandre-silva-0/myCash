@@ -220,6 +220,15 @@ export const es: Dict = {
     salaryLink: 'Usar el existente',
     salaryCreateNew: 'Crear otro',
     salaryRuleName: 'Salario',
+    closingDay: 'Día de cierre',
+    closingDayDesc: 'Para quien cobra por hora y cierra el mes otro día',
+    closingDaySummary: (day: number) => `Día ${day} (ingreso por hora)`,
+    closingTitle: 'Día de cierre',
+    closingText:
+      'Para quien cobra por hora y cierra el mes en un día distinto del último. Los ingresos por hora con fecha posterior al cierre cuentan para el mes siguiente. Los que ya registraste se reorganizan.',
+    closingDayLabel: 'Día del cierre',
+    closingExample: (month: string, start: string, end: string) => `${month}: del ${start} al ${end}`,
+    closingClear: 'Usar el mes calendario',
   },
 
   form: {
@@ -293,6 +302,7 @@ export const es: Dict = {
     hourlyRateError: 'Escribe el valor de la hora',
     hourlyTotal: (hours: string, rate: string, total: string) => `${hours} × ${rate} = ${total}`,
     hourlyFromSettings: 'Valor de la hora definido en Ajustes. Cambiarlo aquí solo vale para este movimiento.',
+    countsFor: (month: string, day: number) => `Cuenta para ${month} (cierre el día ${day})`,
   },
 
   recurringForm: {

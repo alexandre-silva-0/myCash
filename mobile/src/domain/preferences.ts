@@ -33,6 +33,7 @@ export async function savePreferences(userId: string, changes: PreferenceChanges
     salaryCents: null,
     salaryDay: null,
     salaryRuleId: null,
+    closingDay: null,
     ...changes,
   });
 }

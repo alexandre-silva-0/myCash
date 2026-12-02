@@ -47,3 +47,22 @@ export function dateInMonth(month: string, day: number): string {
 export function dayOf(isoDate: string): number {
   return Number(isoDate.slice(8, 10));
 }
+
+/**
+ * Mês de competência com dia de fechamento: até o dia do fechamento conta para o próprio
+ * mês; depois dele, para o seguinte. Fechamento dia 5: 05/12 -> dezembro, 06/12 -> janeiro.
+ * Sem fechamento (null), é o mês da data.
+ */
+export function closingMonthOf(isoDate: string, closingDay: number | null): string {
+  const month = monthOf(isoDate);
+  if (!closingDay) return month;
+  return dayOf(isoDate) > Math.min(closingDay, daysInMonth(month)) ? addMonths(month, 1) : month;
+}
+
+/** Primeiro e último dia do período de um mês com fechamento: dezembro, dia 5 -> 06/11 a 05/12. */
+export function closingPeriod(month: string, closingDay: number): { start: string; end: string } {
+  const prev = addMonths(month, -1);
+  const prevEnd = Math.min(closingDay, daysInMonth(prev));
+  const start = prevEnd >= daysInMonth(prev) ? `${month}-01` : dateInMonth(prev, prevEnd + 1);
+  return { start, end: dateInMonth(month, closingDay) };
+}

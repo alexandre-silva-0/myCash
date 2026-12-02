@@ -53,4 +53,9 @@ export interface Preferences extends BaseRecord {
   salaryDay: number | null;
   /** Receita fixa "Salário" criada a partir dos Ajustes. */
   salaryRuleId: string | null;
+  /**
+   * Dia de fechamento da receita por hora (null = mês do calendário). Lançamentos por
+   * hora com data depois deste dia contam para o mês seguinte.
+   */
+  closingDay: number | null;
 }

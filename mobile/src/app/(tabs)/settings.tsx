@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
 import { AndroidAppPanel } from '@/components/android-app';
 import {
+  ClosingDayDialog,
   CurrencyDialog,
   HourlyRateDialog,
   LanguageDialog,
@@ -39,7 +40,7 @@ function describeSync(sync: SyncState, s: Dict, f: Formatters): string {
   return sameDay ? s.sync.syncedToday(time) : s.sync.syncedOn(f.date(d.toISOString()), time);
 }
 
-type PrefDialog = 'currency' | 'language' | 'hourly' | 'salary' | null;
+type PrefDialog = 'currency' | 'language' | 'hourly' | 'closing' | 'salary' | null;
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -125,6 +126,13 @@ export default function SettingsScreen() {
             left={(props) => <List.Icon {...props} icon="clock-outline" />}
             right={chevron}
             onPress={() => setDialog('hourly')}
+          />
+          <List.Item
+            title={s.settings.closingDay}
+            description={summary.closingDay}
+            left={(props) => <List.Icon {...props} icon="calendar-end" />}
+            right={chevron}
+            onPress={() => setDialog('closing')}
           />
           <List.Item
             title={s.settings.currency}
@@ -221,6 +229,7 @@ export default function SettingsScreen() {
       <CurrencyDialog visible={dialog === 'currency'} onDismiss={close} />
       <LanguageDialog visible={dialog === 'language'} onDismiss={close} />
       <HourlyRateDialog visible={dialog === 'hourly'} onDismiss={close} />
+      <ClosingDayDialog visible={dialog === 'closing'} onDismiss={close} />
       <SalaryDialog visible={dialog === 'salary'} onDismiss={close} />
 
       <Portal>

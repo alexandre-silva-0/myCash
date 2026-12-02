@@ -116,8 +116,12 @@ export async function pushChanges(userId: string, changes: Record<string, unknow
           }
           recurringTaken.set(k, row);
         }
+        // Campo que o app não enviou (versão antiga, anterior à coluna) mantém o valor do servidor,
+        // em vez de virar null no upsert.
+        const kept: Row = {};
+        if (current) for (const k of Object.keys(t.attributes)) if (!(k in row)) kept[k] = current[k];
         const serverVersion = versions.next();
-        toWrite.push({ ...row, userId, serverUpdatedAt: now, serverVersion });
+        toWrite.push({ ...kept, ...row, userId, serverUpdatedAt: now, serverVersion });
         result.accepted.push({ table: t.key, id, serverVersion });
       }
 

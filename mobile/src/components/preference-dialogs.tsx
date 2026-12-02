@@ -4,11 +4,13 @@ import { Button, Dialog, HelperText, Portal, RadioButton, Text, TextInput } from
 
 import { useAuth } from '@/auth/auth-context';
 import { clearSalary, findSalaryLikeRule, setSalary } from '@/domain/preferences';
+import { applyClosingDay } from '@/domain/transactions';
 import type { LanguageCode, Preferences, RecurringRule } from '@/domain/types';
 import { CURRENCIES, LANGUAGES, useI18n, usePreferences, type CurrencyCode, type Dict } from '@/i18n';
 import type { Formatters } from '@/i18n/format';
 import { DICT_NAMES } from '@/i18n/names';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { closingPeriod, currentMonth } from '@/utils/dates';
 
 import { MoneyInput } from './money-input';
 
@@ -269,11 +271,104 @@ export function SalaryDialog({ visible, onDismiss }: { visible: boolean; onDismi
   );
 }
 
+/**
+ * Dia de fechamento da receita por hora: lançamentos por hora com data depois dele contam
+ * para o mês seguinte. Ao salvar, os lançamentos por hora já feitos mudam de mês se preciso.
+ */
+export function ClosingDayDialog({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
+  const { s, f } = useI18n();
+  const { prefs, save } = usePreferences();
+  const theme = useAppTheme();
+  const [day, setDay] = useState('');
+  const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [wasVisible, setWasVisible] = useState(false);
+
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setDay(prefs?.closingDay ? String(prefs.closingDay) : '5');
+      setError(false);
+    }
+  }
+
+  const dayNum = Number(day);
+  const valid = Number.isInteger(dayNum) && dayNum >= 1 && dayNum <= 31;
+  const month = currentMonth();
+  const period = valid ? closingPeriod(month, dayNum) : null;
+
+  async function apply(closingDay: number | null) {
+    setSaving(true);
+    try {
+      await save({ closingDay });
+      await applyClosingDay(closingDay);
+      onDismiss();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Portal>
+      <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
+        <Dialog.Title>{s.settings.closingTitle}</Dialog.Title>
+        <Dialog.Content style={styles.gap}>
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            {s.settings.closingText}
+          </Text>
+          <View>
+            <TextInput
+              mode="outlined"
+              label={s.settings.closingDayLabel}
+              value={day}
+              onChangeText={(t) => {
+                setDay(t.replace(/\D/g, '').slice(0, 2));
+                setError(false);
+              }}
+              keyboardType="number-pad"
+              left={<TextInput.Icon icon="calendar-end" />}
+              error={error}
+              autoFocus
+            />
+            <HelperText type={error ? 'error' : 'info'}>
+              {error || !period
+                ? s.settings.salaryDayError
+                : s.settings.closingExample(f.month(month), f.shortDate(period.start), f.shortDate(period.end))}
+            </HelperText>
+          </View>
+        </Dialog.Content>
+        <Dialog.Actions>
+          {prefs?.closingDay ? (
+            <Button textColor={theme.colors.error} disabled={saving} onPress={() => void apply(null)}>
+              {s.settings.closingClear}
+            </Button>
+          ) : null}
+          <Button onPress={onDismiss}>{s.common.cancel}</Button>
+          <Button
+            mode="contained"
+            loading={saving}
+            disabled={saving}
+            onPress={() => {
+              if (!valid) {
+                setError(true);
+                return;
+              }
+              void apply(dayNum);
+            }}>
+            {s.common.save}
+          </Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
+  );
+}
+
 /** Texto da linha de Ajustes para cada preferência. */
 export function preferenceSummaries(s: Dict, f: Formatters, prefs: Preferences | null) {
   return {
     currency: `${s.currencies[f.currency as CurrencyCode] ?? f.currency} (${f.symbol})`,
     hourly: prefs?.hourlyRateCents ? `${f.money(prefs.hourlyRateCents)}/h` : s.settings.notSet,
+    closingDay: prefs?.closingDay ? s.settings.closingDaySummary(prefs.closingDay) : s.settings.closingDayDesc,
     salary:
       prefs?.salaryCents && prefs.salaryDay ? s.settings.salaryDesc(f.money(prefs.salaryCents), prefs.salaryDay) : s.settings.notSet,
   };
