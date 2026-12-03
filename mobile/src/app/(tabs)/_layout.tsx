@@ -13,14 +13,17 @@ import { useLayout } from '@/utils/layout';
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /**
+ * Ícone da aba. A barra de abas chama `tabBarIcon` como função comum, não como componente:
+ * nada de hooks aqui dentro, senão eles contam como hooks de quem chama (NavItem/TabBarIcon)
+ * e somem quando o React Compiler reaproveita o ícone já pronto (erro #300, tela branca).
+ *
  * `tour`: no celular, o ícone da aba é o que o tour destaca (com folga para pegar o rótulo);
- * no menu lateral quem marca o item é o SideNav.
+ * no menu lateral quem marca o item é o SideNav, então lá não se passa `tour`.
  */
 function icon(name: IconName, focusedName: IconName = name, tour?: TourTargetId) {
   function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
-    const { wide } = useLayout();
     const glyph = <MaterialCommunityIcons name={focused ? focusedName : name} color={color as string} size={size} />;
-    if (!tour || wide) return glyph;
+    if (!tour) return glyph;
     return (
       <TourTarget id={tour} pad={{ x: 26, top: 4, bottom: 20 }}>
         {glyph}
@@ -34,6 +37,7 @@ export default function TabsLayout() {
   const theme = useTheme();
   const { nav, wide } = useLayout();
   const { s } = useI18n();
+  const tour = (id: TourTargetId) => (wide ? undefined : id);
 
   return (
     <Tabs
@@ -56,9 +60,9 @@ export default function TabsLayout() {
         name="index"
         options={{ title: s.tabs.home, headerTitle: wide ? s.tabs.home : 'MyCash', tabBarIcon: icon('home-variant-outline', 'home-variant') }}
       />
-      <Tabs.Screen name="transactions" options={{ title: s.tabs.transactions, tabBarIcon: icon('format-list-bulleted', undefined, 'tab-transactions') }} />
-      <Tabs.Screen name="reports" options={{ title: s.tabs.reports, tabBarIcon: icon('chart-donut', undefined, 'tab-reports') }} />
-      <Tabs.Screen name="settings" options={{ title: s.tabs.settings, tabBarIcon: icon('cog-outline', 'cog', 'tab-settings') }} />
+      <Tabs.Screen name="transactions" options={{ title: s.tabs.transactions, tabBarIcon: icon('format-list-bulleted', undefined, tour('tab-transactions')) }} />
+      <Tabs.Screen name="reports" options={{ title: s.tabs.reports, tabBarIcon: icon('chart-donut', undefined, tour('tab-reports')) }} />
+      <Tabs.Screen name="settings" options={{ title: s.tabs.settings, tabBarIcon: icon('cog-outline', 'cog', tour('tab-settings')) }} />
     </Tabs>
   );
 }
