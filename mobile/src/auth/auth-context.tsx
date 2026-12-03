@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { ApiError, apiRequest, type RequestOptions } from '@/api/client';
 import { getCurrentLanguage } from '@/i18n/current';
+import { setTourPending } from '@/tour/tour-storage';
 
 import { clearSession, loadSession, saveSession } from './session-storage';
 import type { AuthResponse, SessionTokens, User } from './types';
@@ -48,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutLocal = useCallback(async () => {
     tokens.current = { accessExpiresAt: 0 };
     await clearSession();
+    await setTourPending(false);
     setUser(null);
     setStatus('signedOut');
   }, []);
@@ -133,13 +135,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
       },
       async signUp(name, email, password) {
-        await applyAuth(
-          await apiRequest<AuthResponse>('/auth/register', {
-            method: 'POST',
-            // language: as categorias padrão são criadas no idioma do app.
-            body: { name, email, password, deviceName: deviceName(), language: getCurrentLanguage() },
-          }),
-        );
+        const res = await apiRequest<AuthResponse>('/auth/register', {
+          method: 'POST',
+          // language: as categorias padrão são criadas no idioma do app.
+          body: { name, email, password, deviceName: deviceName(), language: getCurrentLanguage() },
+        });
+        // Conta nova: o tour de boas-vindas aparece no primeiro acesso.
+        await setTourPending(true);
+        await applyAuth(res);
       },
       async signOut() {
         const refreshToken = tokens.current.refresh;

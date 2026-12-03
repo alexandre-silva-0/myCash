@@ -18,6 +18,7 @@ import { useI18n, usePreferences, type Dict } from '@/i18n';
 import type { Formatters } from '@/i18n/format';
 import { syncNow, useSyncState, type SyncState } from '@/sync/sync-manager';
 import { useThemePreference, type ThemePreference } from '@/theme/theme-preference';
+import { TourTarget, useTour } from '@/tour/tour';
 import { useAndroidApk } from '@/utils/android-app';
 
 function initials(name: string) {
@@ -46,6 +47,7 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const { s, f } = useI18n();
   const { prefs } = usePreferences();
+  const tour = useTour();
   const { preference, setPreference } = useThemePreference();
   const { user, signOut, deleteAccount } = useAuth();
   const sync = useSyncState();
@@ -112,7 +114,7 @@ export default function SettingsScreen() {
 
       <List.Section>
         <List.Subheader>{s.settings.preferences}</List.Subheader>
-        <View style={group}>
+        <TourTarget id="settings-preferences" style={group}>
           <List.Item
             title={s.settings.salary}
             description={summary.salary}
@@ -148,7 +150,7 @@ export default function SettingsScreen() {
             right={chevron}
             onPress={() => setDialog('language')}
           />
-        </View>
+        </TourTarget>
       </List.Section>
 
       <List.Section>
@@ -204,6 +206,19 @@ export default function SettingsScreen() {
             style={styles.indent}>
             {s.sync.syncNow}
           </Button>
+        </View>
+      </List.Section>
+
+      <List.Section>
+        <List.Subheader>{s.tour.help}</List.Subheader>
+        <View style={group}>
+          <List.Item
+            title={s.tour.replay}
+            description={s.tour.replayDesc}
+            left={(props) => <List.Icon {...props} icon="school-outline" />}
+            right={chevron}
+            onPress={() => tour?.start()}
+          />
         </View>
       </List.Section>
 

@@ -15,6 +15,7 @@ import { monthTransactions, recentTransactions, setPaid, summarize } from '@/dom
 import type { Category } from '@/domain/types';
 import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
+import { TourTarget } from '@/tour/tour';
 import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth } from '@/utils/dates';
@@ -103,54 +104,58 @@ export default function HomeScreen() {
           </View>
 
           {/* Saldo do mês */}
-          <View style={[styles.hero, { backgroundColor: theme.finance.hero }]}>
-            <View style={[styles.blob, styles.blobA, { backgroundColor: theme.finance.heroAccent }]} />
-            <View style={[styles.blob, styles.blobB, { backgroundColor: theme.finance.heroAccent }]} />
-            <View style={[styles.ring, { borderColor: theme.finance.heroBox }]} />
-            <Text variant="labelLarge" style={{ color: theme.finance.onHeroMuted }}>
-              {s.home.forecast(f.month(month))}
-            </Text>
-            <Text variant="displaySmall" style={[styles.heroValue, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-              {f.money(sum.income - sum.expense)}
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.finance.onHeroMuted }}>
-              {s.home.realized(f.money(sum.incomeDone - sum.expenseDone))}
-            </Text>
-            <View style={styles.heroRow}>
-              <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
-                <View style={styles.heroLabel}>
-                  <MaterialCommunityIcons name="arrow-up-circle" size={16} color={theme.finance.heroIncome} />
-                  <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
-                    {s.common.incomes}
+          <TourTarget id="home-balance">
+            <View style={[styles.hero, { backgroundColor: theme.finance.hero }]}>
+              <View style={[styles.blob, styles.blobA, { backgroundColor: theme.finance.heroAccent }]} />
+              <View style={[styles.blob, styles.blobB, { backgroundColor: theme.finance.heroAccent }]} />
+              <View style={[styles.ring, { borderColor: theme.finance.heroBox }]} />
+              <Text variant="labelLarge" style={{ color: theme.finance.onHeroMuted }}>
+                {s.home.forecast(f.month(month))}
+              </Text>
+              <Text variant="displaySmall" style={[styles.heroValue, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+                {f.money(sum.income - sum.expense)}
+              </Text>
+              <Text variant="bodySmall" style={{ color: theme.finance.onHeroMuted }}>
+                {s.home.realized(f.money(sum.incomeDone - sum.expenseDone))}
+              </Text>
+              <View style={styles.heroRow}>
+                <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
+                  <View style={styles.heroLabel}>
+                    <MaterialCommunityIcons name="arrow-up-circle" size={16} color={theme.finance.heroIncome} />
+                    <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
+                      {s.common.incomes}
+                    </Text>
+                  </View>
+                  <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {f.money(sum.income)}
                   </Text>
                 </View>
-                <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {f.money(sum.income)}
-                </Text>
-              </View>
-              <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
-                <View style={styles.heroLabel}>
-                  <MaterialCommunityIcons name="arrow-down-circle" size={16} color={theme.finance.heroExpense} />
-                  <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
-                    {s.common.expenses}
+                <View style={[styles.heroBox, { backgroundColor: theme.finance.heroBox }]}>
+                  <View style={styles.heroLabel}>
+                    <MaterialCommunityIcons name="arrow-down-circle" size={16} color={theme.finance.heroExpense} />
+                    <Text variant="labelMedium" style={{ color: theme.finance.onHeroMuted }}>
+                      {s.common.expenses}
+                    </Text>
+                  </View>
+                  <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {f.money(sum.expense)}
                   </Text>
                 </View>
-                <Text variant="titleMedium" style={[styles.bold, moneyText, { color: theme.finance.onHero }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {f.money(sum.expense)}
-                </Text>
               </View>
             </View>
-          </View>
+          </TourTarget>
 
           {/* Atalhos */}
           <View style={styles.actions}>
-            <QuickAction
-              icon="arrow-bottom-left"
-              label={s.home.newExpense}
-              color={theme.finance.expense}
-              bg={theme.finance.expenseContainer}
-              onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}
-            />
+            <TourTarget id="home-new-expense" style={styles.flex}>
+              <QuickAction
+                icon="arrow-bottom-left"
+                label={s.home.newExpense}
+                color={theme.finance.expense}
+                bg={theme.finance.expenseContainer}
+                onPress={() => router.push({ pathname: '/transaction-form', params: { type: 'expense' } })}
+              />
+            </TourTarget>
             <QuickAction
               icon="arrow-top-right"
               label={s.home.newIncome}

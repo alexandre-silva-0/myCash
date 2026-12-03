@@ -171,6 +171,47 @@ export const pt = {
       `Sobra = receitas mensais (${income}) − fixos − parcelas, antes dos gastos variáveis.`,
   },
 
+  tour: {
+    skip: 'Pular',
+    next: 'Próximo',
+    start: 'Começar',
+    finish: 'Concluir',
+    tapHint: 'Toque no item destacado',
+    step: (n: number, total: number) => `${n} de ${total}`,
+    welcomeTitle: 'Bem-vindo ao MyCash!',
+    welcomeText: 'Vamos fazer um tour rápido pelas funções principais. Em alguns passos, é você quem toca no item destacado.',
+    balanceTitle: 'Saldo do mês',
+    balanceText:
+      'Quanto deve sobrar no fim do mês: receitas menos despesas, contando o que ainda vai entrar e sair. Logo abaixo, o que já foi realizado.',
+    newExpenseTitle: 'Lançar uma despesa',
+    newExpenseText: 'Toque em "Nova despesa" para ver como é um lançamento.',
+    amountTitle: 'Valor, descrição e categoria',
+    amountText: 'Digite o valor, depois a descrição e a categoria. Com o tempo, o app sugere a categoria pelas descrições que você já usou.',
+    repeatTitle: 'Forma de pagamento',
+    repeatText:
+      'À vista, parcelado (cria uma parcela em cada mês) ou fixo (conta que se repete todo mês, como aluguel). Em receitas também há "Por hora". Toque em Próximo para voltar sem salvar.',
+    transactionsTitle: 'Lançamentos',
+    transactionsText: 'Toque em "Lançamentos" para ver tudo o que entrou e saiu no mês.',
+    monthTitle: 'Troque o mês',
+    monthText:
+      'Use as setas ou deslize a tela para os lados. Na lista, o círculo de cada lançamento marca como pago ou recebido.',
+    reportsTabTitle: 'Relatórios',
+    reportsTabText: 'Agora toque em "Relatórios".',
+    reportsTitle: 'Para onde vai o dinheiro',
+    reportsText:
+      'Gastos por categoria, os últimos 12 meses e o que já está comprometido com fixos e parcelas nos próximos meses.',
+    settingsTabTitle: 'Ajustes',
+    settingsTabText: 'Por último, toque em "Ajustes".',
+    prefsTitle: 'Suas preferências',
+    prefsText:
+      'Cadastre o salário (vira uma receita fixa todo mês) e, se recebe por hora, o valor da hora e o dia de fechamento. Moeda e idioma também ficam aqui.',
+    doneTitle: 'Pronto!',
+    doneText: 'Agora é com você. Para ver este tour de novo, use "Ver tutorial" em Ajustes.',
+    help: 'Ajuda',
+    replay: 'Ver tutorial',
+    replayDesc: 'Tour rápido pelas funções do app',
+  },
+
   settings: {
     organization: 'Organização',
     categoriesDesc: 'Criar, editar e arquivar categorias',

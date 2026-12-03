@@ -8,6 +8,7 @@ import { DataProvider } from '@/db/data-provider';
 import { PreferencesProvider, useI18n } from '@/i18n';
 import { toNavigationTheme, type AppTheme } from '@/theme';
 import { ThemePreferenceProvider } from '@/theme/theme-preference';
+import { TourProvider } from '@/tour/tour';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,7 +22,10 @@ function RootNavigator({ theme }: { theme: AppTheme }) {
     <DataProvider>
       <PreferencesProvider>
         <Portal.Host>
-          <AppStack theme={theme} signedIn={signedIn} />
+          {/* O tour desenha por cima de todas as telas, inclusive as modais. */}
+          <TourProvider>
+            <AppStack theme={theme} signedIn={signedIn} />
+          </TourProvider>
         </Portal.Host>
       </PreferencesProvider>
     </DataProvider>

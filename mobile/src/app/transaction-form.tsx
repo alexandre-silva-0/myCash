@@ -40,6 +40,7 @@ import { getRecord } from '@/db/repository';
 import { useLiveQuery } from '@/db/use-live-query';
 import { parseHours, useI18n, usePreferences } from '@/i18n';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { TourTarget, useTour } from '@/tour/tour';
 import { addMonths, closingMonthOf, dayOf, monthOf, todayIso } from '@/utils/dates';
 import { closeScreen } from '@/utils/navigation';
 
@@ -53,6 +54,7 @@ export default function TransactionFormScreen() {
   const theme = useAppTheme();
   const { s, f, lang } = useI18n();
   const { prefs } = usePreferences();
+  const tour = useTour();
   const params = useLocalSearchParams<{ id?: string; type?: EntryType; date?: string }>();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [tx, setTx] = useState<Transaction | null>(null);
@@ -286,19 +288,22 @@ export default function TransactionFormScreen() {
           </View>
         )}
 
-        <BigAmountInput
-          key={`${savedCount}-${lang}`}
-          label={mode === 'installments' ? s.form.totalAmount : income ? s.form.howMuchIn : s.form.howMuchCost}
-          cents={shownCents}
-          onChange={(c) => {
-            setCents(c);
-            clearError('amount');
-          }}
-          editable={!hourly}
-          color={accent}
-          error={errors.amount}
-          autoFocus={!tx && !hourly}
-        />
+        <TourTarget id="form-amount">
+          <BigAmountInput
+            key={`${savedCount}-${lang}`}
+            label={mode === 'installments' ? s.form.totalAmount : income ? s.form.howMuchIn : s.form.howMuchCost}
+            cents={shownCents}
+            onChange={(c) => {
+              setCents(c);
+              clearError('amount');
+            }}
+            editable={!hourly}
+            color={accent}
+            error={errors.amount}
+            // Durante o tour o teclado cobriria o balão.
+            autoFocus={!tx && !hourly && !tour?.active}
+          />
+        </TourTarget>
 
         {hourly && (
           <View style={[styles.box, { borderColor: theme.colors.outlineVariant, backgroundColor: theme.colors.surface }]}>
@@ -383,7 +388,7 @@ export default function TransactionFormScreen() {
         />
 
         {!tx && (
-          <View style={styles.gap}>
+          <TourTarget id="form-repeat" style={styles.gap}>
             <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
               {income ? s.form.repetition : s.form.paymentMode}
             </Text>
@@ -409,7 +414,7 @@ export default function TransactionFormScreen() {
                 {s.form.recurringHint(income, date ? String(dayOf(date)) : '—')}
               </Text>
             )}
-          </View>
+          </TourTarget>
         )}
 
         {mode === 'recurring' && !tx && (

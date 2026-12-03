@@ -16,6 +16,7 @@ import { useLiveQuery } from '@/db/use-live-query';
 import { useSyncState } from '@/sync/sync-manager';
 import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { TourTarget } from '@/tour/tour';
 import { useI18n } from '@/i18n';
 import { currentMonth, todayIso, yesterdayIso } from '@/utils/dates';
 import { useLayout } from '@/utils/layout';
@@ -75,7 +76,9 @@ export default function TransactionsScreen() {
           contentContainerStyle={[styles.content, wide ? styles.contentWide : { paddingBottom: 96 + insets.bottom }]}
           ListHeaderComponent={
             <View style={styles.header}>
-              <MonthSwitcher month={month} onChange={setMonth} />
+              <TourTarget id="month-switcher">
+                <MonthSwitcher month={month} onChange={setMonth} />
+              </TourTarget>
               <View style={styles.summary}>
                 <SummaryBox label={s.common.incomes} value={summary.income} color={theme.finance.income} icon="arrow-top-right" />
                 <SummaryBox label={s.common.expenses} value={summary.expense} color={theme.finance.expense} icon="arrow-bottom-left" />

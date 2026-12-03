@@ -5,10 +5,18 @@ import { Avatar, Button, FAB, Text } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
 import { useI18n } from '@/i18n';
+import { TourTarget, type TourTargetId } from '@/tour/tour';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 import { BrandMark } from './brand-mark';
 import { SyncIndicator } from './sync-indicator';
+
+/** Abas que o tour de boas-vindas destaca. */
+const TOUR_TABS: Record<string, TourTargetId> = {
+  transactions: 'tab-transactions',
+  reports: 'tab-reports',
+  settings: 'tab-settings',
+};
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -78,7 +86,7 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, insets, co
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) navigateToTab(route.key);
           };
-          return (
+          const item = (
             <NavItem
               key={route.key}
               label={label}
@@ -87,6 +95,14 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, insets, co
               onPress={onPress}
               renderIcon={(color) => options.tabBarIcon?.({ focused, color, size: 22 })}
             />
+          );
+          const tour = TOUR_TABS[route.name];
+          return tour ? (
+            <TourTarget key={route.key} id={tour}>
+              {item}
+            </TourTarget>
+          ) : (
+            item
           );
         })}
       </View>
