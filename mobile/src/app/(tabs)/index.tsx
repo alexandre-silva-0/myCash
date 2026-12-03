@@ -6,6 +6,7 @@ import { Button, Divider, Text, TouchableRipple } from 'react-native-paper';
 
 import { useAuth } from '@/auth/auth-context';
 import { AndroidAppBanner } from '@/components/android-app';
+import { AppUpdateBanner, AppUpdateDialog } from '@/components/app-update';
 import { CategoryIcon } from '@/components/category-icon';
 import { EmptyState } from '@/components/empty-state';
 import { TransactionItem } from '@/components/transaction-item';
@@ -20,6 +21,7 @@ import { moneyText } from '@/theme';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { currentMonth } from '@/utils/dates';
 import { isAndroidBrowser, useAndroidApk } from '@/utils/android-app';
+import { useAppUpdate } from '@/utils/app-update';
 import { useLayout } from '@/utils/layout';
 import { useI18n, type Dict } from '@/i18n';
 
@@ -47,6 +49,10 @@ export default function HomeScreen() {
   const apk = useAndroidApk();
   const { twoColumns } = useLayout();
   const [hideBanner, setHideBanner] = useState(() => !isAndroidBrowser() || bannerDismissed());
+  // App Android instalado: aviso de versão nova (até a pessoa dispensar aquela versão).
+  const appUpdate = useAppUpdate();
+  const [updating, setUpdating] = useState(false);
+  const update = appUpdate.status === 'available' ? appUpdate.update : null;
 
   useEffect(() => {
     void ensureRecurringForMonth(month);
@@ -78,6 +84,10 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={[styles.container, twoColumns && styles.containerWide]}>
+      {update && appUpdate.dismissed !== update.builtAt && (
+        <AppUpdateBanner update={update} onUpdate={() => setUpdating(true)} />
+      )}
+      {update && <AppUpdateDialog update={update} visible={updating} onDismiss={() => setUpdating(false)} />}
       {apk && !hideBanner && (
         <AndroidAppBanner
           info={apk}

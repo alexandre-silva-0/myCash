@@ -442,6 +442,33 @@ export const es: Dict = {
     qrA11y: (url: string) => `Código QR para ${url}`,
   },
 
+  update: {
+    section: 'Aplicación',
+    installed: 'Versión instalada',
+    check: 'Buscar actualización',
+    checking: 'Buscando…',
+    upToDate: 'Ya tienes la versión más reciente.',
+    checkFailed: 'No se pudo verificar ahora. Toca para intentarlo de nuevo.',
+    availableTitle: 'Actualizar la app',
+    availableDesc: (date: string) => `Nueva versión disponible (${date}).`,
+    bannerTitle: 'Nueva versión de la app',
+    bannerText: 'Actualiza para tener las últimas mejoras y correcciones.',
+    install: 'Actualizar',
+    dismiss: 'Descartar aviso',
+    dialogTitle: 'Actualizar MyCash',
+    dialogText: (date: string, size: string) =>
+      `Hay una nueva versión de la app (${date}${size}). MyCash descarga el archivo y abre el instalador de Android. Tus datos siguen en el teléfono.`,
+    size: (mb: number) => `, ${mb} MB`,
+    permissionHint: 'La primera vez, Android pide permitir que MyCash instale apps: permítelo, vuelve y toca Actualizar.',
+    later: 'Ahora no',
+    downloading: (pct: number | null) => (pct === null ? 'Descargando la actualización…' : `Descargando la actualización… ${pct}%`),
+    opened: 'Toca Actualizar en el instalador de Android. Si no apareció, toca "Abrir de nuevo".',
+    openAgain: 'Abrir de nuevo',
+    failed: 'No se pudo descargar la actualización. Revisa la conexión e inténtalo de nuevo, o descárgala en el navegador.',
+    retry: 'Reintentar',
+    browser: 'Descargar en el navegador',
+  },
+
   currencies: {
     BRL: 'Real brasileño',
     USD: 'Dólar estadounidense',

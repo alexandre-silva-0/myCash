@@ -442,6 +442,33 @@ export const en: Dict = {
     qrA11y: (url: string) => `QR code for ${url}`,
   },
 
+  update: {
+    section: 'App',
+    installed: 'Installed version',
+    check: 'Check for updates',
+    checking: 'Checking…',
+    upToDate: "You're on the latest version.",
+    checkFailed: "Couldn't check right now. Tap to try again.",
+    availableTitle: 'Update the app',
+    availableDesc: (date: string) => `New version available (${date}).`,
+    bannerTitle: 'New app version',
+    bannerText: 'Update to get the latest improvements and fixes.',
+    install: 'Update',
+    dismiss: 'Dismiss',
+    dialogTitle: 'Update MyCash',
+    dialogText: (date: string, size: string) =>
+      `A new version of the app is available (${date}${size}). MyCash downloads the file and opens the Android installer. Your data stays on the phone.`,
+    size: (mb: number) => `, ${mb} MB`,
+    permissionHint: 'The first time, Android asks you to allow MyCash to install apps: allow it, come back and tap Update.',
+    later: 'Not now',
+    downloading: (pct: number | null) => (pct === null ? 'Downloading the update…' : `Downloading the update… ${pct}%`),
+    opened: 'Tap Update in the Android installer. If it did not show up, tap "Open again".',
+    openAgain: 'Open again',
+    failed: "Couldn't download the update. Check your connection and try again, or download it in the browser.",
+    retry: 'Try again',
+    browser: 'Download in browser',
+  },
+
   currencies: {
     BRL: 'Brazilian real',
     USD: 'US dollar',

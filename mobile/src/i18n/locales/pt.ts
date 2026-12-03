@@ -448,6 +448,33 @@ export const pt = {
     qrA11y: (url: string) => `QR code para ${url}`,
   },
 
+  update: {
+    section: 'Aplicativo',
+    installed: 'Versão instalada',
+    check: 'Procurar atualização',
+    checking: 'Procurando…',
+    upToDate: 'Você já está na versão mais recente.',
+    checkFailed: 'Não deu para verificar agora. Toque para tentar de novo.',
+    availableTitle: 'Atualizar o app',
+    availableDesc: (date: string) => `Versão nova disponível (${date}).`,
+    bannerTitle: 'Nova versão do app',
+    bannerText: 'Atualize para ter as últimas melhorias e correções.',
+    install: 'Atualizar',
+    dismiss: 'Dispensar aviso',
+    dialogTitle: 'Atualizar o MyCash',
+    dialogText: (date: string, size: string) =>
+      `Há uma versão nova do app (${date}${size}). O MyCash baixa o arquivo e abre o instalador do Android. Seus dados continuam no celular.`,
+    size: (mb: number) => `, ${mb} MB`,
+    permissionHint: 'Na primeira vez, o Android pede para permitir que o MyCash instale apps: permita, volte e toque em Atualizar.',
+    later: 'Agora não',
+    downloading: (pct: number | null) => (pct === null ? 'Baixando a atualização…' : `Baixando a atualização… ${pct}%`),
+    opened: 'Toque em Atualizar no instalador do Android. Se ele não apareceu, toque em "Abrir de novo".',
+    openAgain: 'Abrir de novo',
+    failed: 'Não deu para baixar a atualização. Confira a internet e tente de novo, ou baixe pelo navegador.',
+    retry: 'Tentar de novo',
+    browser: 'Baixar pelo navegador',
+  },
+
   currencies: {
     BRL: 'Real brasileiro',
     USD: 'Dólar americano',

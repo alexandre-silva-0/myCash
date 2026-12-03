@@ -6,6 +6,7 @@ import { Avatar, Button, Card, Dialog, HelperText, List, Portal, SegmentedButton
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/auth/auth-context';
 import { AndroidAppPanel } from '@/components/android-app';
+import { AppUpdateDialog, buildLabel } from '@/components/app-update';
 import {
   ClosingDayDialog,
   CurrencyDialog,
@@ -20,6 +21,7 @@ import { syncNow, useSyncState, type SyncState } from '@/sync/sync-manager';
 import { useThemePreference, type ThemePreference } from '@/theme/theme-preference';
 import { TourTarget, useTour } from '@/tour/tour';
 import { useAndroidApk } from '@/utils/android-app';
+import { checkForUpdate, installedBuild, useAppUpdate } from '@/utils/app-update';
 
 function initials(name: string) {
   return name
@@ -52,6 +54,9 @@ export default function SettingsScreen() {
   const { user, signOut, deleteAccount } = useAuth();
   const sync = useSyncState();
   const apk = useAndroidApk();
+  const appUpdate = useAppUpdate();
+  const installed = installedBuild();
+  const [updating, setUpdating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -174,6 +179,49 @@ export default function SettingsScreen() {
           <View style={[group, styles.panel]}>
             <AndroidAppPanel info={apk} />
           </View>
+        </List.Section>
+      )}
+
+      {/* App Android instalado pelo APK: versão e atualização. */}
+      {installed && (
+        <List.Section>
+          <List.Subheader>{s.update.section}</List.Subheader>
+          <View style={group}>
+            <List.Item
+              title={s.update.installed}
+              description={buildLabel(installed, f)}
+              left={(props) => <List.Icon {...props} icon="cellphone-information" />}
+            />
+            {appUpdate.status === 'available' && appUpdate.update ? (
+              <List.Item
+                title={s.update.availableTitle}
+                description={s.update.availableDesc(buildLabel(appUpdate.update.builtAt, f))}
+                titleStyle={{ color: theme.colors.primary }}
+                left={(props) => <List.Icon {...props} icon="cellphone-arrow-down" color={theme.colors.primary} />}
+                right={chevron}
+                onPress={() => setUpdating(true)}
+              />
+            ) : (
+              <List.Item
+                title={s.update.check}
+                description={
+                  appUpdate.status === 'checking'
+                    ? s.update.checking
+                    : appUpdate.status === 'upToDate'
+                      ? s.update.upToDate
+                      : appUpdate.status === 'error'
+                        ? s.update.checkFailed
+                        : undefined
+                }
+                left={(props) => <List.Icon {...props} icon="update" />}
+                disabled={appUpdate.status === 'checking'}
+                onPress={() => void checkForUpdate(true)}
+              />
+            )}
+          </View>
+          {appUpdate.update && (
+            <AppUpdateDialog update={appUpdate.update} visible={updating} onDismiss={() => setUpdating(false)} />
+          )}
         </List.Section>
       )}
 
